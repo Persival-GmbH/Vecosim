@@ -285,7 +285,8 @@ jobs:
           path: packages
           merge-multiple: true
 
-      # The Qt source offer belongs to every release.
+      # The Qt source offer belongs to every release. --generate-notes appends GitHub's list of the pull requests merged
+      # since the previous release, which is the record of the changes.
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -301,7 +302,7 @@ jobs:
             Windows SmartScreen shows "Windows protected your PC", choose "More info" and then "Run anyway".
 
           The bundled lidar model needs an NVIDIA RTX GPU.
-          The changes are listed in CHANGELOG.md. The \`.sha256\` files contain the checksums of the packages.
+          The \`.sha256\` files contain the checksums of the packages. The changes of this release are the pull requests below.
 
           Third-party software: both packages include Qt ${QT_VERSION}, used under the GNU Lesser General Public License v3
           and linked dynamically. The complete source code of Qt ${QT_VERSION} is available at
@@ -309,4 +310,4 @@ jobs:
           licenses are listed in Help > About Vecosim and in THIRD-PARTY-NOTICES.txt of the installation.
           EOF
           gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft --verify-tag \
-            --title "Vecosim ${VERSION}" --notes-file release_notes.md packages/*
+            --title "Vecosim ${VERSION}" --notes-file release_notes.md --generate-notes packages/*

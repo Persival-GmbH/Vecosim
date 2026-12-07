@@ -242,11 +242,6 @@ is genuinely inseparable from a display context, say so in the pull request.
 - Tests use `tests/.clang-tidy`, which only disables `bugprone-unchecked-optional-access` (it does not understand
   GoogleTest's `ASSERT_TRUE(optional)`).
 
-## Changelog
-
-`CHANGELOG.md` records user-relevant changes only. Add entries under **Unreleased**, sorted into **Added**,
-**Changed** and **Fixed**.
-
 ## Git and pull requests
 
 - `main` is the only long-lived branch. All work happens on feature branches and goes into `main` by pull request;

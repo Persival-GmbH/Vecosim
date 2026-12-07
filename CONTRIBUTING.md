@@ -48,7 +48,6 @@ to human and AI contributors alike. In short:
   `SPDX-License-Identifier: MPL-2.0`).
 - **Commit messages:** `<type>: <description>`, with the types `feat`, `fix`, `refactor`, `docs`, `test`, `chore`,
   `perf` and `ci`.
-- **Changelog:** record user-relevant changes in [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
 - American English in code, comments and documentation.
 
 ## Developer Certificate of Origin
