@@ -177,10 +177,14 @@ class LidarRunTest : public ::testing::Test {
 };
 
 TEST_F(LidarRunTest, AFailedStepWithoutGpuPointsToTheGpuRequirement) {
-    // Without a CUDA device, the lidar reports that it found no GPU and its first step returns fmi2Error.
+    // Without a CUDA device, the lidar's GPU check names the cause and its first step returns fmi2Error. Which cause
+    // depends on the machine: on one with an NVIDIA driver, the hidden GPU; on one without (such as the CI runners),
+    // the missing driver; with an old driver, the driver's age.
     ASSERT_EQ(Run({test::NoGpuVariable()}), kExitFailure) << out_ << err_;
 
-    EXPECT_TRUE(cli::test::Contains(err_, "No CUDA capable NVIDIA GPU found")) << err_;
+    EXPECT_TRUE(cli::test::Contains(err_, "No CUDA capable NVIDIA GPU found") || cli::test::Contains(err_, "No NVIDIA driver found") ||
+                cli::test::Contains(err_, "The NVIDIA driver is too old"))
+        << err_;
     EXPECT_TRUE(cli::test::Contains(err_, "[Error] lidar: fmi2DoStep at t = 0 s returned fmi2Error.")) << err_;
     EXPECT_TRUE(cli::test::Contains(err_, "Hint: The bundled lidar model needs an NVIDIA RTX GPU with a current NVIDIA driver (see the documentation).")) << err_;
 }
