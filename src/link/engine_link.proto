@@ -1,0 +1,196 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+
+// The link between the Vecosim GUI and its engine process. Internal to Vecosim: both processes are built
+// from the same sources, and Hello.protocol_version guards against a mismatching engine. Extend it by adding fields and
+// messages with new numbers only; a change that old readers would misread raises link::kProtocolVersion.
+//
+// Control channel (ZeroMQ ROUTER in the GUI, DEALER in the engine): one ControlMessage per ZeroMQ message, in both
+// directions. The GUI accepts only a Hello with the session token from a peer it does not know yet, and then talks to
+// that peer only (link::GuiControlChannel).
+// Data channel (ZeroMQ PUSH -> PULL): multi-part ZeroMQ messages from the engine; the first part is a DataHeader, and
+// a FrameHeader is followed by a second part with the serialized OSI message.
+//
+// Ticks: a tick is one iteration of the master loop (cosim::Simulation). Ticks are counted from 1, as completed ticks:
+// FrameHeader.tick and TickEnd.tick of the k-th tick are k, the value of Progress.ticks once that tick has completed.
+// See docs/developer/engine-link.md.
+
+syntax = "proto3";
+
+package vecosim.link.proto;
+
+option optimize_for = SPEED;
+
+// An exact simulation time in seconds, numerator / denominator; the denominator is positive.
+message Time {
+  int64 numerator = 1;
+  int64 denominator = 2;
+}
+
+enum Severity {
+  SEVERITY_INFO = 0;
+  SEVERITY_WARNING = 1;
+  SEVERITY_ERROR = 2;
+}
+
+// What the engine does (StateChanged).
+enum EngineState {
+  ENGINE_STATE_UNSPECIFIED = 0;
+  ENGINE_STATE_LOADING = 1;   // Reading, checking and initializing the system.
+  ENGINE_STATE_READY = 2;     // Initialized and paused before the first tick.
+  ENGINE_STATE_RUNNING = 3;   // Running or stepping.
+  ENGINE_STATE_PAUSED = 4;    // Paused between two ticks.
+  ENGINE_STATE_STOPPING = 5;  // Shutting every node down.
+}
+
+enum Pacing {
+  PACING_REAL_TIME_LIMITED = 0;
+  PACING_UNLIMITED = 1;
+}
+
+enum EndType {
+  END_TYPE_FIRST_COMPONENT = 0;
+  END_TYPE_END_TIME = 1;
+}
+
+enum RunResult {
+  RUN_RESULT_UNSPECIFIED = 0;  // The run did not start, e.g. because loading failed.
+  RUN_RESULT_COMPLETED = 1;
+  RUN_RESULT_STOPPED_BY_COMPONENT = 2;
+  RUN_RESULT_INTERRUPTED = 3;
+  RUN_RESULT_FAILED = 4;
+}
+
+// --- Control channel, engine -> GUI ---
+
+// The engine's first message, sent right after it connected.
+message Hello {
+  bytes token = 1;              // The session token from the environment (SessionToken).
+  uint32 protocol_version = 2;  // link::kProtocolVersion of the engine.
+  string vecosim_version = 3;   // The engine's Vecosim version.
+  uint64 pid = 4;               // The engine's process ID.
+  string log_file = 5;          // The engine's log file, if any.
+}
+
+// One output connected to the visualizer node.
+message StreamInfo {
+  uint32 input = 1;          // Index of the visualizer input, OSMPIn[input + 1].
+  string producer_node = 2;  // Node of the producing output.
+  string producer_port = 3;  // The producing output.
+  string message_type = 4;   // OSI message name, e.g. "SensorView".
+  string osi_version = 5;    // OSI version of the producer, e.g. "3.7.0"; empty if unknown.
+}
+
+// The system was loaded, checked and initialized.
+message Loaded {
+  string system_name = 1;
+  Time start_time = 2;
+  Time stop_time = 3;  // Not set: the run has no end time.
+  EndType end_type = 4;
+  Time base_period = 5;
+  repeated StreamInfo streams = 6;
+  // The visualizer input that is the ground-truth source: from the SSD, else the first SensorView input,
+  // else the first input. Not set without streams.
+  oneof ground_truth {
+    uint32 ground_truth_input = 7;
+  }
+  // The pacing the run starts with: --pacing, else the system's stored pacing, else Real-time limited.
+  Pacing pacing = 8;
+}
+
+message StateChanged {
+  EngineState state = 1;
+  Time time = 2;  // Simulation time of the last completed tick; the start time before the first.
+}
+
+// Sent at most 10 times per second.
+message Progress {
+  Time time = 1;                // Simulation time of the last completed tick.
+  double real_time_factor = 2;  // Simulation time over wall-clock time; 0 if unknown.
+  uint64 ticks = 3;             // Completed ticks; the tick number of the last completed tick.
+}
+
+// A report of the engine.
+message EngineReport {
+  Severity severity = 1;
+  string source = 2;
+  string message = 3;
+  string hint = 4;
+  uint64 occurrences = 5;  // Number of identical reports this one stands for; 0 counts as 1.
+}
+
+// The run has ended and every node is shut down; the engine exits right after.
+message Finished {
+  RunResult result = 1;
+  int32 exit_code = 2;               // The exit code that follows.
+  repeated string trace_files = 3;   // Trace files written.
+}
+
+// --- Control channel, GUI -> engine ---
+
+// Starts loading. Carries no token: the GUI sends it only after it has checked the engine's Hello.
+message Load {}
+
+message Run {}
+
+message Pause {}
+
+// Runs until the visualizer input received a message, then pauses; without an input, one tick.
+message Step {
+  oneof target {
+    uint32 input = 1;
+  }
+}
+
+message Stop {}
+
+message SetPacing {
+  Pacing pacing = 1;
+}
+
+// Reserved for a lockstep with rendering.
+message FrameSetDone {
+  uint64 tick = 1;
+}
+
+message ControlMessage {
+  oneof body {
+    Hello hello = 1;
+    Loaded loaded = 2;
+    StateChanged state_changed = 3;
+    Progress progress = 4;
+    EngineReport report = 5;
+    Finished finished = 6;
+    Load load = 10;
+    Run run = 11;
+    Pause pause = 12;
+    Step step = 13;
+    Stop stop = 14;
+    SetPacing set_pacing = 15;
+    FrameSetDone frame_set_done = 16;
+  }
+}
+
+// --- Data channel, engine -> GUI ---
+
+// A message on a visualizer input; the serialized OSI message follows as the next part.
+message FrameHeader {
+  uint32 input = 1;  // Index of the visualizer input (StreamInfo.input).
+  Time time = 2;     // Simulation time the message belongs to: the end of the producer's step.
+  uint64 tick = 3;   // The tick, counted from 1 (see the top of this file).
+}
+
+// All messages of a tick have been sent. Sent only after ticks in which the visualizer received a
+// message; a tick that a stop or a failure interrupted has none, so its messages are incomplete.
+message TickEnd {
+  uint64 tick = 1;  // The tick, counted from 1.
+  Time time = 2;    // Simulation time of the tick.
+}
+
+message DataHeader {
+  bytes token = 1;  // The session token.
+  oneof body {
+    FrameHeader frame = 2;
+    TickEnd tick_end = 3;
+  }
+}

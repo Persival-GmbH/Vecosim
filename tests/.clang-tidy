@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+#
+# NOTE: This file is YAML. Never run clang-format on it.
+#
+# Tests use the project configuration with one exception: bugprone-unchecked-optional-access does not recognize
+# GoogleTest's ASSERT_TRUE(optional) as a check, so every access after it would need a suppression.
+InheritParentConfig: true
+Checks: >
+  -bugprone-unchecked-optional-access

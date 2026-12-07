@@ -1,0 +1,290 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= OSI fields used by the visualization
+
+This page lists the OSI fields each part of the Visualization tab reads.
+Use it to check that your data, or the output of your sensor model, contains what Vecosim needs to show it.
+Fields that are not listed are not shown.
+
+Abbreviations: `GT` = `osi3::GroundTruth`, `SV` = `osi3::SensorView`, `SD` = `osi3::SensorData`.
+
+== Message types and frames
+
+Vecosim shows GroundTruth, SensorView and SensorData messages.
+Internally, it treats every message as SensorData:
+
+* a SensorView becomes `SD.sensor_view[0]`,
+* a GroundTruth becomes `SD.sensor_view[0].global_ground_truth`.
+
+So the ground truth is always read from `SD.sensor_view[0].global_ground_truth`, and only the first sensor view, `sensor_view[0]`, is used.
+
+[cols="1,2"]
+|===
+|Purpose |Fields
+
+|Time of a frame in a trace or TCP stream
+|`timestamp.seconds` and `timestamp.nanos` of the top-level message (`GT.timestamp`, `SV.timestamp` or `SD.timestamp`). In a live run, the simulation time is used instead.
+
+|Version check
+|`version.version_major`, `version_minor` and `version_patch` of the top-level message. See xref:inputs.adoc#osi-versions[OSI versions].
+|===
+
+== Host vehicle and sensor mounting
+
+The host vehicle carries the sensors.
+Vecosim takes its ID from `SV.host_vehicle_id`, else from `GT.host_vehicle_id`, and finds the entry of `GT.moving_object[]` with that `id`.
+
+Sensor data is placed in the world with the host vehicle's pose and the sensor's mounting position:
+
+* position = host `base.position` + R(host `base.orientation`) · (`mounting_position.position` + host `vehicle_attributes.bbcenter_to_rear`),
+* orientation = R(host `base.orientation`) · R(`mounting_position.orientation`).
+
+The mounting position is therefore relative to the rear axle of the host vehicle, as OSI defines it.
+Without a host vehicle, a vehicle at the origin is assumed.
+
+[cols="1,2"]
+|===
+|Data |Mounting position read from
+
+|Lidar detections
+|`SD.feature_data.lidar_sensor[].header.mounting_position`
+
+|Radar detections
+|`SD.feature_data.radar_sensor[].header.mounting_position`
+
+|Lidar reflections
+|`SD.sensor_view[0].lidar_sensor_view[].view_configuration.mounting_position`
+
+|Radar reflections
+|`SD.sensor_view[0].radar_sensor_view[].view_configuration.mounting_position`
+
+|Detected objects
+|`SD.mounting_position` (an Info is reported if it is missing)
+
+|Camera coordinate system
+|`SD.sensor_view[0].camera_sensor_view[].view_configuration.mounting_position`
+|===
+
+With several streams, the host vehicle of the ground-truth source carries the sensors of all streams.
+
+== Moving objects
+
+From `GT.moving_object[]`:
+
+[cols="1,2"]
+|===
+|Fields |Used for
+
+|`id`
+|The host vehicle, the *Short information* label and the objects listed by *Track object*
+
+|`base.position`, `base.orientation`
+|The pose of the object, its 3D model and its bounding box
+
+|`base.dimension` (`length`, `width`, `height`)
+|The box drawn without a 3D model (a missing edge is 1 m), the height of an extruded base polygon, the lowering of the model to the ground (see <<3d-models>>)
+
+|`base.base_polygon[]`
+|The extruded outline drawn without a 3D model (3 to 1000 points)
+
+|`base.velocity`
+|The speed in km/h of *Short information*; the road spray of vehicles (see xref:visualization.adoc#wet-roads[Wet roads and road spray])
+
+|`model_reference`
+|The 3D model
+
+|`vehicle_attributes.wheel_data[]`: `axle`, `index`, `position`, `orientation`
+|Animated wheels: the first two axles and the first two wheels of each axle (`index` 0 is the right wheel); `position` also places the road spray
+
+|`moving_object_classification.assigned_lane_id[]`
+|The water film under a vehicle, for its road spray
+
+|`vehicle_attributes.bbcenter_to_rear`
+|The rear axle of the host vehicle, the reference point of all mounting positions
+
+|`pedestrian_attributes.skeleton_bone[]`: `type`, `position`, `orientation`
+|The pose of skinned pedestrian models
+|===
+
+== Stationary objects and environment
+
+[cols="1,2"]
+|===
+|Fields |Used for
+
+|`GT.stationary_object[].base.position`, `.base.orientation`, `.base.dimension`, `.base.base_polygon[]`, `.model_reference`
+|Stationary objects, as for moving objects
+
+|`GT.model_reference`
+|The 3D model of the stationary environment, placed at the origin of the world
+|===
+
+== Lanes and lane boundaries
+
+[cols="1,2"]
+|===
+|Fields |Used for
+
+|`GT.lane[].classification.centerline[]`
+|*Lanes*: the centerlines; the surface of a lane without lane boundaries on both sides (3.5 m wide)
+
+|`GT.lane[].classification.left_lane_boundary_id[]`, `right_lane_boundary_id[]`
+|The surface of a lane for its wetness: between its left and right boundaries
+
+|`GT.lane[].classification.road_condition.surface_water_film`
+|Wet roads, with *Environmental effects* on: the water film of the lane in mm
+
+|`GT.lane_boundary[].boundary_line[].position`
+|*Lane boundaries*: the line
+
+|`GT.lane_boundary[].boundary_line[].width`
+|The width of the line; 0.10 m if missing
+
+|`GT.lane_boundary[].boundary_line[].height`
+|Side faces for lines higher than 1 cm
+
+|`GT.lane_boundary[].boundary_line[].dash`
+|Gaps: a segment is left out where a point is `DASH_GAP`
+
+|`GT.lane_boundary[].classification.color`
+|Yellow, red, blue, green, violet and orange are shown in their color; white and all other values are white
+
+|`GT.lane_boundary[].classification.type`
+|`TYPE_DASHED_LINE` without dash information on its points is drawn with 3 m dashes and 6 m gaps; all other types are drawn solid
+|===
+
+== Environmental conditions
+
+Read from `GT.environmental_conditions` when *Environmental effects* is on:
+
+[cols="1,2"]
+|===
+|Field |Effect
+
+|`precipitation`
+|Rain. From `VERY_LIGHT` (0.22 mm/h) over `LIGHT` (0.97), `MODERATE` (3.92), `HEAVY` (16.6) and `VERY_HEAVY` (71.2) to `EXTREME` (200 mm/h); rain also adds haze.
+
+|`fog`
+|Haze, by visibility: `GOOD` 20 km, `MODERATE` 6.3 km, `POOR` 2.8 km, `MIST` 1.4 km, `LIGHT` 450 m, `THICK` 100 m, `DENSE` 25 m. `EXCELLENT_VISIBILITY` has no haze.
+
+|`clouds.fractional_cloud_cover`
+|The sky: 0 to 2 oktas clear, 3 to 5 oktas partially cloudy, 6 to 8 oktas or `SKY_OBSCURED` fully cloudy. Unknown values keep the sky of the settings.
+
+|`wind.speed`, `wind.origin_direction`
+|The slant of the rain
+|===
+
+== Detected objects
+
+From `SD.moving_object[]` and `SD.stationary_object[]`: `base.position`, `base.orientation` and `base.dimension`, drawn as boxes relative to `SD.mounting_position` on the host vehicle.
+Objects with values that are not finite numbers are left out with a warning.
+
+== Lidar and radar detections
+
+[cols="1,2"]
+|===
+|Fields |Used for
+
+|`SD.feature_data.lidar_sensor[].header.sensor_id`
+|The section "Lidar detection <id>"
+
+|`SD.feature_data.lidar_sensor[].detection[].position` (`distance`, `azimuth`, `elevation`)
+|The position of each point
+
+|`...detection[].intensity`, `.reflectivity`, `.radial_velocity`, `.object_id`
+|The color channels Intensity, Reflectivity, Rel. radial velocity and Object ID
+
+|`SD.feature_data.radar_sensor[].header.sensor_id`
+|The section "Radar detection <id>"
+
+|`SD.feature_data.radar_sensor[].detection[].position` (`distance`, `azimuth`, `elevation`)
+|The position of each point
+
+|`...detection[].rcs`, `.radial_velocity`, `.object_id`
+|The color channels RCS, Rel. radial velocity and Object ID
+|===
+
+== Lidar and radar reflections
+
+Reflections are read from the first sensor view, `SD.sensor_view[0]` (or the SensorView itself).
+A sensor view needs a `view_configuration` with `mounting_position` and `sensor_id`; otherwise its reflections are not shown and a warning is reported.
+
+[cols="1,2"]
+|===
+|Fields |Used for
+
+|`lidar_sensor_view[].view_configuration.sensor_id`
+|The section "Lidar reflection <id>"
+
+|`lidar_sensor_view[].view_configuration.directions[]`
+|The direction of each reflection; must have as many entries as `reflection[]`
+
+|`lidar_sensor_view[].reflection[].time_of_flight`
+|The distance along the direction (half the time of flight times the speed of light), and the color channel Time of flight
+
+|`lidar_sensor_view[].reflection[].signal_strength`, `.doppler_shift`, `.object_id`
+|The color channels Signal strength, Doppler shift and Object ID
+
+|`radar_sensor_view[].view_configuration.sensor_id`
+|The section "Radar reflection <id>"
+
+|`radar_sensor_view[].reflection[].time_of_flight`, `.source_horizontal_angle`, `.source_vertical_angle`
+|The position of each point
+
+|`radar_sensor_view[].reflection[].signal_strength`, `.doppler_shift`
+|The color channels Signal strength and Doppler shift
+|===
+
+Several sensors of one kind with the same sensor ID are reported as a warning.
+
+[#cameras]
+== Camera images
+
+From `SD.sensor_view[0].camera_sensor_view[]`, which needs a `view_configuration`:
+
+[cols="1,2"]
+|===
+|Fields |Used for
+
+|`view_configuration.sensor_id`
+|The section "Camera <id>"
+
+|`view_configuration.number_of_pixels_horizontal`, `number_of_pixels_vertical`
+|The image size
+
+|`view_configuration.channel_format[]`
+|The pixel format: the first supported entry of `MONO_U8_LIN`, `MONO_U16_LIN`, `RGB_U8_LIN` and `RGB_U16_LIN`; 16-bit values are little-endian
+
+|`view_configuration.pixel_order`
+|`DEFAULT`, `RIGHT_LEFT_TOP_BOTTOM` or `LEFT_RIGHT_BOTTOM_TOP`
+
+|`image_data`
+|The pixels
+|===
+
+== Coordinate systems
+
+*Coordinate systems* shows:
+
+* the world origin,
+* the host vehicle's reference point at its rear axle, from its `base.position`, `base.orientation` and `vehicle_attributes.bbcenter_to_rear`,
+* one frame per lidar and radar sensor, from `SD.feature_data.lidar_sensor[].header` and `radar_sensor[].header` (`sensor_id`, `mounting_position`), and per camera, from `camera_sensor_view[].view_configuration`.
+
+== Track object
+
+*Track object* lists the IDs of all moving objects with a valid pose (`base.position`, `base.orientation`, `base.dimension`).
+The host vehicle is the default target.
+
+[#3d-models]
+== 3D models
+
+`model_reference` is read on moving objects, stationary objects and the ground truth itself (the stationary environment).
+It names an OpenMATERIAL 3D asset file (`.xoma`) with a glTF model (`.gltf` or `.glb`) next to it; see xref:inputs.adoc#3d-models[3D models].
+
+The model is placed at `base.position` with `base.orientation`.
+Since OSI places an object's position at the center of its bounding box and the models have their origin on the ground, a model is lowered by half of `base.dimension.height`.
+
+Without a usable model, an object is drawn as:
+
+. its `base.base_polygon` extruded to `base.dimension.height`, else
+. a box of `base.dimension`.

@@ -1,0 +1,38 @@
+; SPDX-FileCopyrightText: 2026 Persival GmbH
+; SPDX-License-Identifier: MPL-2.0
+; Exports of the esmini FMU (Windows): only the FMI 2.0 functions of lib/esmini/OSMP_FMU/esmini.cpp.
+EXPORTS
+    fmi2CancelStep
+    fmi2DeSerializeFMUstate
+    fmi2DoStep
+    fmi2EnterInitializationMode
+    fmi2ExitInitializationMode
+    fmi2FreeFMUstate
+    fmi2FreeInstance
+    fmi2GetBoolean
+    fmi2GetBooleanStatus
+    fmi2GetDirectionalDerivative
+    fmi2GetFMUstate
+    fmi2GetInteger
+    fmi2GetIntegerStatus
+    fmi2GetReal
+    fmi2GetRealOutputDerivatives
+    fmi2GetRealStatus
+    fmi2GetStatus
+    fmi2GetString
+    fmi2GetStringStatus
+    fmi2GetTypesPlatform
+    fmi2GetVersion
+    fmi2Instantiate
+    fmi2Reset
+    fmi2SerializedFMUstateSize
+    fmi2SerializeFMUstate
+    fmi2SetBoolean
+    fmi2SetDebugLogging
+    fmi2SetFMUstate
+    fmi2SetInteger
+    fmi2SetReal
+    fmi2SetRealInputDerivatives
+    fmi2SetString
+    fmi2SetupExperiment
+    fmi2Terminate

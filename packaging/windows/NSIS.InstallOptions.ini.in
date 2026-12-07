@@ -1,0 +1,44 @@
+; SPDX-FileCopyrightText: 2026 Persival GmbH
+; SPDX-License-Identifier: MPL-2.0
+;
+; Options page of the Windows installer, used by CPack's NSIS template instead of its own (see
+; cmake/VecosimPackaging.cmake). The template reads the fields 2 to 4 by number: do not renumber them. Unlike CPack's
+; default, vecosim-cli is added to the current user's PATH unless the user chooses otherwise, also in silent installs.
+
+[Settings]
+NumFields=4
+
+[Field 1]
+Type=label
+Text=The command-line tool vecosim-cli runs simulations without the GUI. Add its folder to the PATH to call it from any terminal.
+Left=0
+Right=-1
+Top=0
+Bottom=20
+
+[Field 2]
+Type=radiobutton
+Text=Do not add vecosim-cli to the PATH
+Left=0
+Right=-1
+Top=30
+Bottom=40
+State=0
+
+[Field 3]
+Type=radiobutton
+Text=Add vecosim-cli to the PATH for all users
+Left=0
+Right=-1
+Top=40
+Bottom=50
+State=0
+
+[Field 4]
+Type=radiobutton
+Text=Add vecosim-cli to the PATH for the current user
+Left=0
+Right=-1
+Top=50
+Bottom=60
+State=1

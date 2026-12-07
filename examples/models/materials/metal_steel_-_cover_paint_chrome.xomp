@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "name": "metal_steel_-_cover_paint_chrome",
+        "description": "Generic steel with chrome paint.",
+        "uuid": "27cfea34-0a7f-46df-95bd-0c60c1d8e8aa",
+        "materialVersion": "1.0.0",
+        "creationDate": "20250109T150310Z",
+        "openMaterial3dVersion": "1.0.0",
+        "copyrights": ["(C) 2025, Persival GmbH"],
+        "license": "MPL-2.0",
+        "authors": ["Persival GmbH"]
+    },
+    "materialProperties": {
+        "brdfUris": [
+            "./look-up_tables/polymer_lambertian_80_pc_lidar_brdf.xompt"
+        ]
+    }
+}

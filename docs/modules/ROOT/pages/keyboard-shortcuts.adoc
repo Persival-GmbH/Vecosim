@@ -1,0 +1,229 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Keyboard shortcuts and mouse controls
+
+menu:Help[Keyboard Shortcuts] shows the shortcuts as Vecosim has them on your desktop.
+The tables below list them as they are on Ubuntu; on Windows they are the same.
+
+== Main window
+
+[cols="1,3"]
+|===
+|Shortcut |Action
+
+|kbd:[Ctrl+Tab], kbd:[Ctrl+Shift+Tab]
+|Switch between the Orchestration and Visualization tabs
+|===
+
+== File menu
+
+[cols="1,3"]
+|===
+|Shortcut |Command
+
+|kbd:[Ctrl+N]
+|New System
+
+|kbd:[Ctrl+O]
+|Open... (a system)
+
+|kbd:[Ctrl+S]
+|Save
+
+|kbd:[Ctrl+Shift+S]
+|Save As...
+
+|kbd:[Ctrl+Shift+O]
+|Open OSI Trace...
+
+|kbd:[Ctrl+T]
+|Set TCP Connection...
+
+|kbd:[Ctrl+Q]
+|Quit
+|===
+
+== Edit menu (Orchestration tab)
+
+[cols="1,3"]
+|===
+|Shortcut |Command
+
+|kbd:[Ctrl+Z]
+|Undo
+
+|kbd:[Ctrl+Shift+Z]
+|Redo
+
+|kbd:[Del]
+|Delete the selected nodes and connections
+
+|kbd:[F2]
+|Rename... the selected node
+
+|kbd:[Ctrl+A]
+|Select All
+
+|kbd:[Ctrl+R]
+|Record Selected Output
+
+|kbd:[Ctrl+Shift+R]
+|Record All Visualized Streams
+|===
+
+The editing and recording shortcuts work only while the Orchestration tab is shown.
+When a text field has the keyboard focus, Undo, Redo, Delete and Select All act on its text.
+Delete and Select All act on the canvas only while neither the properties nor the library have the focus.
+
+== Simulation
+
+[cols="1,3"]
+|===
+|Shortcut |Action
+
+|kbd:[F5]
+|Run the open system (in both tabs)
+
+|kbd:[Shift+F5]
+|Stop the running system
+|===
+
+== Orchestration tab
+
+[cols="1,3"]
+|===
+|Shortcut |Action
+
+|kbd:[Ctrl+=], or kbd:[Ctrl] and the plus key
+|Zoom in
+
+|kbd:[Ctrl+-]
+|Zoom out
+
+|kbd:[Ctrl+0]
+|Zoom to 100%
+|===
+
+The zoom shortcuts work while the keyboard focus is anywhere in the Orchestration tab.
+
+=== Canvas (while it has the keyboard focus)
+
+[cols="1,3"]
+|===
+|Shortcut |Action
+
+|kbd:[Tab], kbd:[Shift+Tab]
+|Select the next or previous node
+
+|Arrow keys
+|Move the selected nodes (one undo step per key sequence)
+
+|kbd:[Shift] + arrow keys
+|Move the selected nodes in larger steps
+
+|kbd:[F]
+|Fit: show the whole system
+
+|kbd:[Escape]
+|Clear the selection
+|===
+
+=== Canvas mouse controls
+
+[cols="1,3"]
+|===
+|Mouse |Action
+
+|Left click, rubber band
+|Select nodes and connections
+
+|Drag a node
+|Move the selected nodes
+
+|Drag from a port handle
+|Connect two ports
+
+|Right click
+|Context menu
+
+|Mouse wheel
+|Zoom
+
+|Middle button drag
+|Pan
+
+|Double-click a library entry
+|Add it to the system
+|===
+
+== Playback (3D view and playback bar)
+
+These shortcuts work while the 3D view or the playback bar has the keyboard focus.
+
+[cols="1,3"]
+|===
+|Shortcut |Action
+
+|kbd:[Space]
+|Play/Pause
+
+|kbd:[Right]
+|Next frame; in a live run, step to the next frame
+
+|kbd:[Left]
+|Previous frame (traces only)
+
+|kbd:[Shift+Space]
+|Stop (live runs)
+|===
+
+== 3D view
+
+The keys work while the 3D view has the keyboard focus; click it first.
+
+[cols="1,1,2"]
+|===
+|View mode |Control |Action
+
+|First person
+|kbd:[W], kbd:[S]
+|Move the camera forward or backward
+
+|First person
+|kbd:[A], kbd:[D]
+|Move the camera left or right
+
+|First person
+|kbd:[E], kbd:[Q]
+|Move the camera up or down
+
+|First person
+|Left button drag
+|Look around
+
+|First person
+|Mouse wheel
+|Move forward or backward
+
+|Pan & rotate
+|Left button drag
+|Rotate around the center
+
+|Pan & rotate
+|Middle button drag, or kbd:[Ctrl] + left button drag
+|Move the camera and its center
+
+|Pan & rotate
+|kbd:[Alt] + left button drag, or mouse wheel
+|Zoom in and out
+
+|Track object
+|Left button drag
+|Rotate around the tracked object
+
+|Track object
+|Mouse wheel
+|Zoom in and out
+|===
+
+*Moving speed* in the left menu sets how fast the camera moves and zooms.

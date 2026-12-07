@@ -1,0 +1,139 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Command line and headless runs
+
+== vecosim-cli: running systems without a display
+
+`vecosim-cli` runs a system without a GUI and without a display, for example in a CI pipeline.
+It runs the same system files as the GUI and writes the traces of the system's trace writers.
+The visualizer of a system is skipped.
+
+[source,bash]
+----
+vecosim-cli run system.ssd --end-time 10 --output-dir results
+----
+
+=== Usage
+
+----
+vecosim-cli run <system.ssd> [options]
+vecosim-cli --version
+vecosim-cli --help
+----
+
+[cols="1,3"]
+|===
+|Option |Meaning
+
+|`--end-time <seconds>`
+|End time of the simulation, for example `10`, `2.5` or `1/3`; overrides the stop time of the system. A run needs an end time, from the system or from this option.
+
+|`--pacing <mode>`
+|`unlimited`: as fast as possible (the default). `realtime`: never faster than real time.
+
+|`--output-dir <folder>`
+|Folder for the traces of all trace writers, instead of their own output folders.
+
+|`--log-file <file>`
+|Writes the log to this file instead of the standard log folder.
+
+|`--quiet`
+|Prints only errors; the log file still gets every message.
+
+|`--verbose`
+|Also switches on the debug logging of the FMUs.
+
+|`--version`
+|Prints the version and exits; give it on its own.
+
+|`--help`, `-h`
+|Prints the usage and exits.
+|===
+
+* Write an option's value after a space or an equals sign: `--end-time 10` or `--end-time=10`.
+* Give each option at most once; `--quiet` and `--verbose` exclude each other.
+* After `--`, every argument is taken as the system file, even if it starts with `-`.
+* A system's stored pacing is ignored; headless runs use `--pacing`.
+
+The command `serve` is used by the Vecosim GUI to start its engine; it is not meant to be used by hand.
+
+=== Output
+
+Infos and warnings are printed to stdout, errors with a hint how to fix them to stderr, and everything goes to the log file (see xref:errors-and-logs.adoc#log-files[Log files]).
+
+=== Stopping a run
+
+kbd:[Ctrl+C], or the signal SIGTERM, for example when a CI job is canceled, stops the run cleanly and closes the traces.
+Pressing kbd:[Ctrl+C] again ends the process at once.
+
+=== Exit codes
+
+[cols="1,3"]
+|===
+|Code |Meaning
+
+|`0`
+|The run completed.
+
+|`1`
+|The run failed, for example because an FMU returned an error.
+
+|`2`
+|Usage, configuration or loading error; nothing was run.
+
+|`130`
+|The run was interrupted with Ctrl+C or SIGTERM.
+|===
+
+=== Example
+
+The installed example systems are read-only, so send their traces elsewhere:
+
+[source,bash]
+----
+vecosim-cli run /usr/share/vecosim/examples/systems/two_vehicles/two_vehicles.ssd --output-dir /tmp/two_vehicles
+echo $?   # 0 when the run completed
+vecosim /tmp/two_vehicles/*_sv_*.osi
+----
+
+On Windows, the examples are in `C:\Program Files\Vecosim\examples`, and the exit code is in `%ERRORLEVEL%`.
+
+The run ends with the scenario after about 8 s, since the system's end type is *First component finishes*; its stop time of 10 s is the safety net.
+
+== vecosim: the GUI's command line
+
+----
+vecosim [options] [file]
+----
+
+[cols="1,3"]
+|===
+|Argument or option |Meaning
+
+|`file`
+|An OSI trace file (`.osi`) to show, or a system (`.ssd`) to open in the Orchestration tab.
+
+|`--run`
+|Runs the given system at once, as Run (kbd:[F5]) does. Needs a system file.
+
+|`--tcp-connection <ip> <port> <sd\|sv\|gt> <pp\|cs>`
+|Receives OSI messages over TCP from a sender bound to `<ip>` and `<port>`; the message type is SensorData, SensorView or GroundTruth and the message pattern Push/Pull or Client/Server. No file can be given with it. See xref:inputs.adoc#tcp-connection[TCP connection].
+
+|`--log-file <file>`
+|Writes the log to `<file>` instead of the default location.
+
+|`--version`, `-v`
+|Prints the version and exits.
+
+|`--help`, `-h`
+|Prints the usage and exits.
+|===
+
+Examples:
+
+[source,bash]
+----
+vecosim recording.osi
+vecosim --run /tmp/vecosim-examples/two_vehicles/two_vehicles.ssd
+vecosim --tcp-connection 127.0.0.1 3456 sd pp
+----

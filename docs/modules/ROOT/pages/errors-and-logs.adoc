@@ -1,0 +1,54 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Messages, errors and logs
+
+Vecosim reports everything that goes wrong, or that you should know, in the same way: in the GUI, on the console of `vecosim-cli`, and in the log file.
+
+== Messages
+
+Every message has:
+
+* a severity:
+** *Info*: something you may want to know, for example that a feedback loop is broken by a one-step delay;
+** *Warning*: something that may not work as you expect, for example a newer OSI minor version;
+** *Error*: something that does not work, for example a missing FMU file. A system with errors does not run.
+* a source: the node, file or stream it concerns,
+* a hint how to fix it.
+
+A message that repeats is reported once.
+The log file says at the end of the session how often it occurred.
+
+== The error dialog
+
+Each new error opens a dialog with the message, its source and the hint.
+
+== Problems of a system
+
+The Orchestration tab checks the open system after every edit.
+Nodes with problems have a badge, the status bar shows a summary such as "1 error, 2 warnings", and *Check Configuration* in the toolbar lists all problems with their severity, where they are, the problem and how to fix it.
+See xref:orchestration.adoc#problems-and-check-configuration[Problems and Check Configuration].
+
+FMUs report their own messages through the FMI logger; Vecosim shows them with the FMU's node as source.
+`vecosim-cli --verbose` also switches on the FMUs' debug logging.
+
+[#log-files]
+== Log files
+
+Vecosim writes a log file for every session: on Linux to `~/.local/state/vecosim/logs` (or `$XDG_STATE_HOME/vecosim/logs` when that variable is set), on Windows to `%LOCALAPPDATA%\Vecosim\logs`.
+menu:Help[Open Log Folder] opens the folder.
+
+* The GUI's log is named after its start time in UTC, for example `vecosim_20261020T143000Z.log`.
+* The engine of each run writes a log named after the GUI's log, for example `vecosim_20261020T143000Z_engine3.log`, so that the two belong together.
+* `vecosim-cli run` writes its own log in the same folder.
+* Vecosim keeps the last 20 session logs, each with its engine logs, and deletes older ones.
+* `--log-file <file>` writes the log to another file, for both `vecosim` and `vecosim-cli`.
+
+The GUI's log starts with the Vecosim version, the operating system, the Qt version, the GPU and the loaded file; the log of `vecosim-cli run` with the Vecosim version, the operating system, the command line and the system.
+Each line has the time in UTC, the severity, the source, the message and the hint:
+
+----
+2026-10-20T14:30:12.345Z [Warning] esmini: ... Hint: ...
+----
+
+Attach the log files to a bug report.
+If the engine crashed, its log names the FMU and the FMI call that were running.

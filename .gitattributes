@@ -1,0 +1,12 @@
+# Text files are checked out with LF on all platforms, so that embedded shaders and test data are identical.
+* text=auto eol=lf
+*.osi filter=lfs diff=lfs merge=lfs -text
+*.bin filter=lfs diff=lfs merge=lfs -text
+*.png filter=lfs diff=lfs merge=lfs -text
+*.jpg filter=lfs diff=lfs merge=lfs -text
+*.glb filter=lfs diff=lfs merge=lfs -text
+*.ktx2 filter=lfs diff=lfs merge=lfs -text
+*.fmu filter=lfs diff=lfs merge=lfs -text
+# The vendored FMI headers stay byte for byte identical to the official files, including their CRLF line endings.
+lib/fmi/** -text
+*.mp4 filter=lfs diff=lfs merge=lfs -text

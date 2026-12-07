@@ -1,0 +1,54 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Vecosim
+:description: Open-source co-simulation and 3D visualization of perception sensor models based on ASAM OSI.
+
+Vecosim is an open-source desktop tool for the co-simulation and visualization of perception sensor models based on https://opensimulationinterface.github.io/[ASAM OSI^] (Open Simulation Interface).
+It is licensed under the Mozilla Public License 2.0.
+
+video::vecosim-overview.mp4[poster=vecosim-overview-poster.png,width=960,title="Vecosim in one minute"]
+
+== What Vecosim does
+
+Co-simulation of sensor models::
+Vecosim runs systems of FMUs (FMI 2.0 Co-Simulation) that exchange OSI messages according to OSMP, the OSI Sensor Model Packaging.
+A typical system has the esmini scenario player as its source, which plays an OpenSCENARIO XML scenario and outputs the ground truth as an OSI SensorView, and one or more sensor models that process the SensorView and output OSI SensorData.
+Systems are stored as SSP system structure descriptions (`.ssd`) and edited graphically in the Orchestration tab.
+
+Live 3D visualization::
+While a system runs, the Visualization tab shows its ground truth and the output of its sensor models in 3D: road, lanes, vehicles and pedestrians with their 3D models, weather effects, lidar and radar point clouds, detected objects and camera images.
+Several streams can be shown at once, for example the ground truth and the output of two sensor models.
+
+Trace playback::
+Vecosim opens OSI trace files (`.osi`) with GroundTruth, SensorView or SensorData and plays them frame by frame.
+The trace writer node records any OSI stream of a system as a trace file.
+
+TCP input::
+Vecosim shows an OSI stream that another simulation sends over TCP (ZeroMQ).
+
+Headless runs::
+`vecosim-cli` runs a system without a display, for example in a CI pipeline, and writes the traces of its trace writers.
+
+Vecosim ships with two FMUs: the xref:esmini.adoc[esmini scenario player] and Persival's free xref:lidar.adoc[32-layer lidar model].
+
+== Supported platforms and requirements
+
+Operating system::
+Ubuntu 24.04, or Windows 10 (version 1903 or later) and 11, each 64-bit on x86-64.
+
+Graphics::
+A graphics driver with OpenGL 4.5.
+Vecosim itself, including the esmini scenario player, does not need an NVIDIA GPU.
+
+Bundled lidar model::
+The bundled xref:lidar.adoc[lidar model] needs an NVIDIA RTX GPU with an NVIDIA driver of version 535 or later on Linux and 595 or later on Windows.
+
+== Where to go next
+
+* xref:installation.adoc[Install Vecosim] and xref:first-run.adoc[run your first example system].
+* Learn how to xref:orchestration.adoc[edit a system], xref:running-systems.adoc[run it] and use the xref:visualization.adoc[Visualization tab].
+* Open xref:inputs.adoc[traces or a TCP stream], or run systems xref:headless.adoc[from the command line].
+* Look up xref:keyboard-shortcuts.adoc[keyboard shortcuts], the xref:osi-fields.adoc[OSI fields] Vecosim reads, the xref:ssd-annotations.adoc[system file format] and the xref:trace-file-names.adoc[trace file names].
+* Bring xref:own-fmus.adoc[your own sensor models] into Vecosim.
+* For more advanced scenarios, check out the https://github.com/Persival-GmbH/asam-openx-assets[ASAM OpenX assets^]: road networks, scenarios and OpenMATERIAL 3D models.
+* xref:building.adoc[Build Vecosim from source] and xref:contributing.adoc[contribute].

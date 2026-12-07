@@ -1,0 +1,43 @@
+[submodule "lib/glm"]
+	path = lib/glm
+	url = https://github.com/g-truc/glm.git
+[submodule "lib/osi-cpp"]
+	path = lib/osi-cpp
+	url = https://github.com/OpenSimulationInterface/osi-cpp.git
+[submodule "lib/tinygltf"]
+	path = lib/tinygltf
+	url = https://github.com/syoyo/tinygltf.git
+[submodule "lib/json"]
+	path = lib/json
+	url = https://github.com/nlohmann/json.git
+[submodule "lib/json-schema-validator"]
+	path = lib/json-schema-validator
+	url = https://github.com/pboettch/json-schema-validator.git
+[submodule "lib/earcut"]
+	path = lib/earcut
+	url = https://github.com/mapbox/earcut.hpp.git
+[submodule "lib/KTX-Software"]
+	path = lib/KTX-Software
+	url = https://github.com/KhronosGroup/KTX-Software.git
+[submodule "lib/libzmq"]
+	path = lib/libzmq
+	url = https://github.com/zeromq/libzmq.git
+[submodule "lib/cppzmq"]
+	path = lib/cppzmq
+	url = https://github.com/zeromq/cppzmq.git
+[submodule "lib/miniz"]
+	path = lib/miniz
+	url = https://github.com/richgel999/miniz.git
+[submodule "lib/pugixml"]
+	path = lib/pugixml
+	url = https://github.com/zeux/pugixml.git
+[submodule "tests/third_party/Reference-FMUs"]
+	path = tests/third_party/Reference-FMUs
+	url = https://github.com/modelica/Reference-FMUs.git
+[submodule "tests/third_party/osi-sensor-model-packaging"]
+	path = tests/third_party/osi-sensor-model-packaging
+	url = https://github.com/OpenSimulationInterface/osi-sensor-model-packaging.git
+[submodule "lib/esmini"]
+	path = lib/esmini
+	url = https://github.com/esmini/esmini.git
+	branch = dev

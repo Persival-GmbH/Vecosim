@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Persival GmbH -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- OSMP variables as named by existing FMUs (array indices with and without brackets, generic and lower-case names)
+     and faulty ones (missing size, contradicting causality, unpaired configuration request, Real parts, duplicate role). -->
+<fmiModelDescription fmiVersion="2.0" modelName="OsmpVariants" guid="{9d3c4f4e-1b7a-4f55-8c0e-3c0a2b7e9a10}" variableNamingConvention="structured">
+  <CoSimulation modelIdentifier="OsmpVariants"/>
+  <VendorAnnotations>
+    <Tool name="net.pmsf.osmp" xmlns:osmp="http://xsd.pmsf.net/OSISensorModelPackaging"><osmp:osmp version="1.6.0" osi-version="3.7.0"/></Tool>
+  </VendorAnnotations>
+  <ModelVariables>
+    <ScalarVariable name="OSMPSensorDataIn[1].base.lo" valueReference="0" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorDataIn[1].base.hi" valueReference="1" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorDataIn[1].size" valueReference="2" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorDataIn[2].base.lo" valueReference="3" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorDataIn[2].base.hi" valueReference="4" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorDataIn[2].size" valueReference="5" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorDataIn3.base.lo" valueReference="6" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorDataIn3.base.hi" valueReference="7" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorDataIn3.size" valueReference="8" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSIIn.base.lo" valueReference="9" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSIIn.base.hi" valueReference="10" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSIIn.size" valueReference="11" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="sensorview.base.lo" valueReference="12" causality="output" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="sensorview.base.hi" valueReference="13" causality="output" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="sensorview.size" valueReference="14" causality="output" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorViewOut.base.lo" valueReference="15" causality="output" variability="discrete">
+      <Integer start="0"/>
+      <Annotations>
+        <Tool name="net.pmsf.osmp" xmlns:osmp="http://xsd.pmsf.net/OSISensorModelPackaging"><osmp:osmp-binary-variable name="OSMPSensorViewOut" role="base.lo" mime-type="application/x-open-simulation-interface; type=SensorView; version=3.7.0"/></Tool>
+      </Annotations>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorViewOut.base.hi" valueReference="16" causality="output" variability="discrete">
+      <Integer start="0"/>
+      <Annotations>
+        <Tool name="net.pmsf.osmp" xmlns:osmp="http://xsd.pmsf.net/OSISensorModelPackaging"><osmp:osmp-binary-variable name="OSMPSensorViewOut" role="base.hi" mime-type="application/x-open-simulation-interface; type=SensorView; version=3.7.0"/></Tool>
+      </Annotations>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorViewOut.size" valueReference="17" causality="output" variability="discrete">
+      <Integer start="0"/>
+      <Annotations>
+        <Tool name="net.pmsf.osmp" xmlns:osmp="http://xsd.pmsf.net/OSISensorModelPackaging"><osmp:osmp-binary-variable name="OSMPSensorViewOut" role="size" mime-type="application/x-open-simulation-interface; type=SensorView; version=3.7.0"/></Tool>
+      </Annotations>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorDataOut.base.lo" valueReference="18" causality="output" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorDataOut.base.hi" valueReference="19" causality="output" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPTrafficUpdateOut.base.lo" valueReference="20" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPTrafficUpdateOut.base.hi" valueReference="21" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPTrafficUpdateOut.size" valueReference="22" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPGroundTruthInit.base.lo" valueReference="23" causality="parameter" variability="fixed">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPGroundTruthInit.base.hi" valueReference="24" causality="parameter" variability="fixed">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPGroundTruthInit.size" valueReference="25" causality="parameter" variability="fixed">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorViewInConfigRequest.base.lo" valueReference="26" causality="calculatedParameter" variability="fixed">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorViewInConfigRequest.base.hi" valueReference="27" causality="calculatedParameter" variability="fixed">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPSensorViewInConfigRequest.size" valueReference="28" causality="calculatedParameter" variability="fixed">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="Generic.base.lo" valueReference="29" causality="output" variability="discrete">
+      <Integer start="0"/>
+      <Annotations>
+        <Tool name="net.pmsf.osmp" xmlns:osmp="http://xsd.pmsf.net/OSISensorModelPackaging"><osmp:osmp-binary-variable name="Generic" role="base.lo" mime-type="application/x-open-simulation-interface; type=TrafficCommand; version=3.7.0"/></Tool>
+      </Annotations>
+    </ScalarVariable>
+    <ScalarVariable name="Generic.base.hi" valueReference="30" causality="output" variability="discrete">
+      <Integer start="0"/>
+      <Annotations>
+        <Tool name="net.pmsf.osmp" xmlns:osmp="http://xsd.pmsf.net/OSISensorModelPackaging"><osmp:osmp-binary-variable name="Generic" role="base.hi" mime-type="application/x-open-simulation-interface; type=TrafficCommand; version=3.7.0"/></Tool>
+      </Annotations>
+    </ScalarVariable>
+    <ScalarVariable name="Generic.size" valueReference="31" causality="output" variability="discrete">
+      <Integer start="0"/>
+      <Annotations>
+        <Tool name="net.pmsf.osmp" xmlns:osmp="http://xsd.pmsf.net/OSISensorModelPackaging"><osmp:osmp-binary-variable name="Generic" role="size" mime-type="application/x-open-simulation-interface; type=TrafficCommand; version=3.7.0"/></Tool>
+      </Annotations>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPStreamingUpdateIn.base.lo" valueReference="32" causality="input" variability="discrete">
+      <Real start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPStreamingUpdateIn.base.hi" valueReference="33" causality="input" variability="discrete">
+      <Real start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPStreamingUpdateIn.size" valueReference="34" causality="input" variability="discrete">
+      <Real start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPTrafficCommandIn.base.lo" valueReference="35" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPTrafficCommandIn.base.hi" valueReference="36" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPTrafficCommandIn.size" valueReference="37" causality="input" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+    <ScalarVariable name="OSMPTrafficCommandIn.extra" valueReference="38" causality="input" variability="discrete">
+      <Integer start="0"/>
+      <Annotations>
+        <Tool name="net.pmsf.osmp" xmlns:osmp="http://xsd.pmsf.net/OSISensorModelPackaging"><osmp:osmp-binary-variable name="OSMPTrafficCommandIn" role="size" mime-type="application/x-open-simulation-interface; type=TrafficCommand; version=3.7.0"/></Tool>
+      </Annotations>
+    </ScalarVariable>
+    <ScalarVariable name="vehicle.size" valueReference="39" causality="output" variability="discrete">
+      <Integer start="0"/>
+    </ScalarVariable>
+  </ModelVariables>
+</fmiModelDescription>

@@ -1,0 +1,107 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Your first run
+
+Vecosim comes with two example systems and an example trace.
+This page runs an example system, looks at its result and opens the trace it wrote.
+
+== The example systems
+
+Both example systems play the same scenario with the esmini scenario player: on a short road, a car changes lanes and passes a truck.
+The scenario ends after about 8 seconds, when the car has traveled 95 m.
+
+[cols="1,2,1"]
+|===
+|Example |What it shows |Needs
+
+|Two vehicles
+|esmini's ground truth in the 3D view; a trace writer records esmini's SensorView.
+|Any computer that runs Vecosim
+
+|Two vehicles with lidar
+|The free 32-layer lidar mounted on the car: its detections in the 3D view; a trace writer records the lidar's SensorData.
+|An NVIDIA RTX GPU with the NVIDIA driver 535 or later (Linux) or 595 or later (Windows)
+|===
+
+== Run an example system
+
+. Start Vecosim from the application menu or the Start menu, or run `vecosim` in a terminal.
+. Choose menu:Help[Open Example System > Two vehicles].
++
+Vecosim copies the example into a folder of its own, `/tmp/vecosim-examples/two_vehicles` on Linux or `%TEMP%\vecosim-examples\two_vehicles` on Windows, and opens the copy in the *Orchestration* tab.
+The installed examples are read-only, and a run writes its traces next to the system file.
+The copy still uses the installed FMUs, scenario and 3D models.
++
+If you open the same example again later, Vecosim asks whether to replace the copy with a fresh copy of the example.
+*No* opens the existing copy with your changes.
+. Look at the system on the canvas: the node *esmini* sends its SensorView to the visualizer *view* and to the *trace writer*.
++
+.The example system "Two vehicles" in the Orchestration tab
+image::orchestration-two-vehicles.png[Orchestration tab with the library on the left, the canvas with the nodes esmini, view and trace writer in the middle, and the system's properties with start time, end time, end type and pacing on the right]
+. Click *Run* in the toolbar above the canvas, or press kbd:[F5].
+
+Vecosim switches to the *Visualization* tab and starts its simulation engine.
+The status bar shows the progress: "Starting the engine...", "Loading the system...", "Preparing the first frame...".
+Vecosim draws the first frame completely, with all 3D models and the sky, before the simulation runs; then the two vehicles drive.
+When the scenario ends, the status bar says "Finished; press Play to start a new run".
+
+.The Visualization tab while "Two vehicles" runs
+image::visualization-two-vehicles.png[Visualization tab with the left menu (view mode Track object, lighting and ground truth options) and the 3D view of the red car next to the truck on a country road, with the playback bar below at 3.3 s of 10 s in real time]
+
+While the system runs, try the following:
+
+* Drag with the left mouse button in the 3D view to look around, and move with kbd:[W], kbd:[A], kbd:[S], kbd:[D].
+* Press kbd:[Space] to pause and resume, kbd:[Right] to step to the next frame, and kbd:[Shift+Space] to stop.
+* Choose *Track object* in the left menu to follow the car.
+
+See xref:running-systems.adoc[] and xref:visualization.adoc[] for everything else.
+
+== Open the trace of the run
+
+The trace writer wrote esmini's SensorView into the folder `output` next to the system file, here in `vecosim-examples/two_vehicles/output` in the temporary folder.
+The file name starts with the time of the run, so every run writes a new trace; see xref:trace-file-names.adoc[].
+
+To open the trace, click *Open Trace* in the status bar, or choose it in menu:File[Traces of the Last Run].
+Vecosim shows the trace in the *Visualization* tab; play it with the playback bar below the 3D view.
+
+== The lidar example
+
+menu:Help[Open Example System > Two vehicles with lidar] opens the second example in the same way.
+It adds the lidar between esmini and the visualizer: esmini's SensorView goes to the lidar, and the visualizer shows the ground truth together with the lidar's detections.
+The trace writer records the lidar's SensorData.
+
+TIP: The lidar needs an NVIDIA RTX GPU.
+Without an NVIDIA GPU, the run stops at the lidar's first step with an error that no NVIDIA GPU was found.
+See xref:lidar.adoc#requirements[the lidar's requirements].
+
+== More advanced examples
+
+For more advanced examples, check out the https://github.com/Persival-GmbH/asam-openx-assets[ASAM OpenX assets^].
+They contain road networks (ASAM OpenDRIVE), scenarios (ASAM OpenSCENARIO XML) and 3D models with material properties (ASAM OpenMATERIAL 3D) that work together, for example a German highway with several vehicles.
+To play one of their scenarios, open an example system, select the *esmini* node and set its parameter `xosc_path` to the scenario file; see xref:esmini.adoc[].
+Since the 3D models are OpenMATERIAL 3D assets, the scenarios also work with the xref:lidar.adoc[lidar model].
+
+== The example trace
+
+menu:Help[Open Example Trace] opens an example SensorData trace that is installed with Vecosim.
+Use it to explore the Visualization tab without running a system.
+
+== Headless
+
+The example systems also run without a display.
+Since the installation folder is read-only, send the traces elsewhere with `--output-dir`:
+
+[source,bash]
+----
+vecosim-cli run /usr/share/vecosim/examples/systems/two_vehicles/two_vehicles.ssd --output-dir /tmp/two_vehicles
+vecosim /tmp/two_vehicles/*_sv_*.osi
+----
+
+On Windows, the examples are in `C:\Program Files\Vecosim\examples`:
+
+[source,bat]
+----
+vecosim-cli run "C:\Program Files\Vecosim\examples\systems\two_vehicles\two_vehicles.ssd" --output-dir %TEMP%\two_vehicles
+----
+
+See xref:headless.adoc[] for all options.

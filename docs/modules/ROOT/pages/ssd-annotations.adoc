@@ -1,0 +1,152 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= System files and the Vecosim annotation
+
+Vecosim stores systems as SSP 1.0 system structure descriptions (`.ssd`).
+It reads and writes the subset of SSP that describes FMUs, OSMP connections and parameters, and keeps Vecosim's own settings in an annotation.
+Other tools such as easySSP and OpenMCx read the same files.
+
+== What a Vecosim system contains
+
+[cols="1,3"]
+|===
+|SSD element |In Vecosim
+
+|`ssd:System`
+|The system with its `name`. Nested systems are not supported.
+
+|`ssd:Component` with `type="application/x-fmu-sharedlibrary"` (or no `type`)
+|An FMU. `source` is the path of the `.fmu` file relative to the system file; `implementation` is `CoSimulation` (Model Exchange is rejected).
+
+|`ssd:Component` with `type="application/x-vecosim-visualizer"` and `source="urn:de.persival.vecosim:visualizer"`
+|The visualizer, with the inputs `OSMPIn[1]`, `OSMPIn[2]` and so on.
+
+|`ssd:Component` with `type="application/x-vecosim-trace-writer"` and `source="urn:de.persival.vecosim:trace-writer"`
+|A trace writer, with the input `OSMPIn` and the String parameter `output_folder`.
+
+|`ssd:Connectors`
+|The OSMP ports of a component, see <<osmp-ports>>.
+
+|`ssd:Connections`
+|The OSMP connections, see <<osmp-ports>>.
+
+|`ssd:ElementGeometry`
+|The position of a node on the canvas (`x1`, `y1`, `x2`, `y2`; SSP coordinates with y up).
+
+|`ssd:ParameterBindings` with inline `ssv:ParameterSet`
+|The parameter values of a component: `ssv:Real`, `ssv:Integer`, `ssv:Boolean` or `ssv:String`.
+
+|`ssd:DefaultExperiment`
+|`startTime` and `stopTime` (the end time) in seconds.
+|===
+
+Vecosim keeps everything else in the file that it does not interpret, for example other tools' annotations and attributes, and writes it back when it saves the file.
+It drops XML comments and the attribute `generationDateAndTime`.
+
+[#osmp-ports]
+== OSMP ports as SSD connectors
+
+An OSMP port carries a serialized OSI message as a pointer and a size.
+In FMI 2.0, it consists of three Integer variables, `<name>.base.lo`, `<name>.base.hi` and `<name>.size`, and Vecosim writes them as three SSD connectors:
+
+[source,xml]
+----
+<ssd:Connector name="OSMPSensorViewOut.base.lo" kind="output"><ssc:Integer/></ssd:Connector>
+<ssd:Connector name="OSMPSensorViewOut.base.hi" kind="output"><ssc:Integer/></ssd:Connector>
+<ssd:Connector name="OSMPSensorViewOut.size" kind="output"><ssc:Integer/></ssd:Connector>
+----
+
+A connection between two OSMP ports is written as three SSD connections, `base.lo` to `base.lo`, `base.hi` to `base.hi` and `size` to `size`:
+
+[source,xml]
+----
+<ssd:Connection startElement="esmini" startConnector="OSMPSensorViewOut.base.lo" endElement="view" endConnector="OSMPIn[1].base.lo"/>
+<ssd:Connection startElement="esmini" startConnector="OSMPSensorViewOut.base.hi" endElement="view" endConnector="OSMPIn[1].base.hi"/>
+<ssd:Connection startElement="esmini" startConnector="OSMPSensorViewOut.size" endElement="view" endConnector="OSMPIn[1].size"/>
+----
+
+The canvas shows such a group as one port and one connection.
+An incomplete group, or one with a part twice, is an error.
+Connectors and connections that are not OSMP parts are kept in the file, but Vecosim does not use them.
+
+== The Vecosim annotation
+
+Vecosim's own settings are stored in `ssc:Annotation` elements of the type `de.persival.vecosim`, with the XML namespace `http://persival.de/vecosim/ssd/1` (prefix `vc`).
+Vecosim writes the namespace declaration on the root element:
+
+[source,xml]
+----
+<ssd:SystemStructureDescription version="1.0" name="two_vehicles"
+    xmlns:ssd="http://ssp-standard.org/SSP1/SystemStructureDescription"
+    xmlns:ssc="http://ssp-standard.org/SSP1/SystemStructureCommon"
+    xmlns:ssv="http://ssp-standard.org/SSP1/SystemStructureParameterValues"
+    xmlns:vc="http://persival.de/vecosim/ssd/1">
+----
+
+=== vc:Component
+
+In the `ssd:Annotations` of an `ssd:Component`:
+
+[source,xml]
+----
+<ssd:Annotations>
+  <ssc:Annotation type="de.persival.vecosim">
+    <vc:Component stepSize="1/50" groundTruthInput="OSMPIn[1]">
+      <vc:Paths>
+        <vc:Path parameter="xosc_path"/>
+      </vc:Paths>
+    </vc:Component>
+  </ssc:Annotation>
+</ssd:Annotations>
+----
+
+[cols="1,3"]
+|===
+|Element or attribute |Meaning
+
+|`vc:Component/@stepSize`
+|The step size of an FMU in seconds, as a decimal (`0.05`) or a fraction (`1/30`). Without it, the FMU's default step size applies, else 0.1 s.
+
+|`vc:Component/@groundTruthInput`
+|For the visualizer: the input whose ground truth is the 3D scene, for example `OSMPIn[1]`. Without it, the first SensorView input is used.
+
+|`vc:Paths/vc:Path/@parameter`
+|The name of a String parameter that is a path. Vecosim resolves its value relative to the system file and writes it relative to the system file. `vc:Paths` may also stand directly in the annotation. A trace writer's `output_folder` is always a path.
+|===
+
+The element and its attributes are written only when they have a value.
+
+=== vc:Experiment
+
+In the `ssd:Annotations` of `ssd:DefaultExperiment`:
+
+[source,xml]
+----
+<ssd:DefaultExperiment startTime="0" stopTime="10">
+  <ssd:Annotations>
+    <ssc:Annotation type="de.persival.vecosim"><vc:Experiment endType="first-component" pacing="real-time-limited"/></ssc:Annotation>
+  </ssd:Annotations>
+</ssd:DefaultExperiment>
+----
+
+[cols="1,3"]
+|===
+|Attribute |Meaning
+
+|`endType`
+|`first-component`: the run ends when the first component has finished, or at the end time (*First component finishes*). `end-time`: the run ends at the end time (*End time*). Without it, `first-component` applies.
+
+|`pacing`
+|`real-time-limited` (*Real time*) or `unlimited` (*Unlimited*): the pacing a run in the GUI starts with. Without it, the GUI uses the last pacing chosen in the playback bar. Headless runs ignore it.
+|===
+
+Unknown values of `endType` and `pacing` are errors.
+
+== OpenMCx settings
+
+Vecosim reads two annotations of OpenMCx:
+
+* `com.avl.model.connect.ssp.component` on a component: its `Component/@deltaTime` is the component's step size, unless the Vecosim annotation sets one.
+* `com.avl.model.connect.ssp.task` on `ssd:DefaultExperiment`: its `Task/@endType` (`end_time` or `first_component`) is the end type, unless the Vecosim annotation sets one, and its `Task/@deltaTime` is the step size of all FMUs without one of their own (reported as an Info).
+
+When you change the end type in Vecosim, it also updates the end type of the OpenMCx annotation, so that both tools end the run in the same way.

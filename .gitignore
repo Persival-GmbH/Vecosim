@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+
+# Local settings of coding assistants and IDEs
+.claude/settings.local.json
+.vs/
+.vscode/
+.idea/
+
+# Build directories (the presets build into build, build-release, build-sanitize and build-package; Visual Studio
+# into out)
+/build*/
+/cmake-build-*/
+/out/
+CMakeUserPresets.json
+
+# Documentation website built by Antora (docs/antora-playbook.yml)
+/docs/build/
+
+# Python caches of the tools
+__pycache__/

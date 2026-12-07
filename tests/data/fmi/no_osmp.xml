@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Persival GmbH -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- A Co-Simulation FMU without OSMP variables, like the Reference FMU BouncingBall; Vecosim rejects it as a node. -->
+<fmiModelDescription fmiVersion="2.0" modelName="BouncingBall" guid="{1AE5E10D-9521-4DE3-80B9-D0EAAA7D5AF1}" variableNamingConvention="structured">
+  <CoSimulation modelIdentifier="BouncingBall" canHandleVariableCommunicationStepSize="true" canGetAndSetFMUstate="true" canSerializeFMUstate="true"/>
+  <DefaultExperiment startTime="0" stopTime="3" stepSize="0.01"/>
+  <ModelVariables>
+    <ScalarVariable name="time" valueReference="0" causality="independent" variability="continuous">
+      <Real/>
+    </ScalarVariable>
+    <ScalarVariable name="h" valueReference="1" causality="output" variability="continuous" initial="exact">
+      <Real start="1"/>
+    </ScalarVariable>
+    <ScalarVariable name="ball.size" valueReference="2" causality="parameter" variability="fixed">
+      <Integer start="3"/>
+    </ScalarVariable>
+    <ScalarVariable name="e" valueReference="3" causality="parameter" variability="tunable">
+      <Real start="0.7"/>
+    </ScalarVariable>
+  </ModelVariables>
+</fmiModelDescription>

@@ -1,0 +1,175 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= The Visualization tab
+
+The Visualization tab shows OSI data in 3D: a trace, a TCP stream or the streams of a running system.
+It has a menu on the left, the 3D view in the middle and the playback bar below it.
+
+The 3D scene uses the OSI world frame (x forward, y left, z up).
+xref:osi-fields.adoc[] lists the OSI fields each part of the view reads.
+
+== View
+
+View mode::
+First person::: Move freely: drag with the left mouse button to look around, move with kbd:[W], kbd:[A], kbd:[S], kbd:[D] horizontally and kbd:[E], kbd:[Q] up and down, and turn the mouse wheel to move forward or backward.
+Pan & rotate::: Rotate around a temporarily fixed point with the left mouse button; move with the middle mouse button or kbd:[Ctrl] and the left mouse button; zoom with kbd:[Alt] and the left mouse button, or with the mouse wheel.
+Track object::: Follow a moving object. Choose it under *ID*; the host vehicle is marked "(host)" and is the default. Rotate around the object with the left mouse button and zoom with the mouse wheel.
+Reset:: Moves the view back to its default position.
+Moving speed:: From 1 to 100; how fast the view moves and zooms.
+
+The keyboard keys move the view while the 3D view has the keyboard focus; click it first.
+
+== Lighting and rendering
+
+Lighting::
+*Sky* lights the scene with the sky, *Light from view point* places the light at the camera, and *Directional light* lights it from a point far away, like the sun; set its *Elevation* and *Azimuth* with the sliders.
+
+Rendering::
+How the scene is colored:
+* *Default*: the materials of the 3D models.
+* *Ambient*: ambient light only.
+* *Primitive ID*, *Geometry ID*, *Material ID*: a color per primitive, geometry or material of the models.
+* *OpenMATERIAL 3D existence*, *OpenMATERIAL 3D ID*: whether a model part has an OpenMATERIAL 3D material, and which one. These two are offered while data is shown.
+
+Show occluded detections:: Draws detections on top of the scene, so that they are always visible.
+Show bounding boxes:: Draws a wireframe box around every shown moving and stationary object.
+
+== Ground truth
+
+Check what the ground truth shows:
+
+Stationary environment:: The 3D model of the environment, for example the road network.
+Lanes:: The centerlines of the lanes.
+Lane boundaries:: The lane markings in their OSI colors, dashed or solid.
+Stationary objects:: Stationary objects with their 3D models.
+Moving objects:: Vehicles and pedestrians with their 3D models. Wheels turn and steer, and pedestrians move their limbs when the OSI data provides wheel and skeleton data.
+Environmental effects:: Rain and haze from the precipitation and fog of the OSI environmental conditions, wet roads from the water film of the lanes, and road spray behind the vehicles on wet roads. The cloud cover in OSI also selects the sky and overrides the one chosen in the settings; without a cloud cover in OSI, or with this option off, the sky of the settings is used. See <<wet-roads>>.
+Coordinate systems:: The origins of the world, the host vehicle and the sensors.
+Short information:: The ID and the speed in km/h above every moving object.
+
+An object without a usable 3D model is shown as its extruded base polygon, else as a box of its dimensions.
+See xref:inputs.adoc#3d-models[3D models].
+
+[#wet-roads]
+== Wet roads and road spray
+
+With *Environmental effects* on, the road gets wet where the OSI lanes have a water film (`surface_water_film` of their road condition), each lane on its own surface, from one lane boundary to the other.
+Only the upward-facing surfaces of the environment model get wet; vehicles, walls and the lane markings stay dry.
+
+[cols="1,3"]
+|===
+|Water film |Look of the road
+
+|0 mm
+|Dry.
+
+|up to 0.1 mm (moist)
+|Darker and glossy: the sky and the sun are reflected in a soft sheen.
+
+|0.1 to 1 mm (wet with puddles)
+|Fully wet; puddles appear and cover 15 % of the surface at 1 mm. Puddles are darker and reflect like a mirror.
+
+|1 to 10 mm and more (flooded)
+|The puddles grow together into one sheet of standing water at 10 mm.
+|===
+
+The road reflects the sky and the sun, not the vehicles or other objects.
+esmini writes the OpenSCENARIO road condition into this field: `moist` as 0.1 mm, `wetWithPuddles` as 1 mm, `lowFlooded` as 10 mm and `highFlooded` as 50 mm.
+
+Vehicles throw up spray on a wet road from about 25 km/h on; it grows with the speed up to 90 km/h and with the water film under the vehicle (the film of its assigned lane, otherwise the largest film of all lanes).
+The spray rises behind the wheels, is swirled by the wake of the vehicle and drifts with the wind of the OSI environmental conditions.
+It uses each vehicle's `base.velocity` and its wheels (`vehicle_attributes.wheel_data`; without them, four wheels within its bounding box).
+The same frame always shows the same spray, also when you pause, step or jump to a frame.
+
+[#streams]
+== Streams
+
+With more than one stream, which happens in a live run whose visualizer has several inputs, the *Streams* section comes first in the left menu:
+
+* *Ground truth*: the stream whose ground truth is the 3D scene. Its host vehicle carries the sensors of all streams.
+* *Show*: one check box per stream. Hiding the ground-truth source hides its 3D scene; the other streams' sensors stay on its host vehicle.
+* The age of each stream's shown message relative to the ground truth, for example "+40 ms" for a sensor that updates less often.
+
+In a live run, the sensor sections are grouped by stream, and the settings of a stream's sensors are kept per producing component and port.
+
+.A live run of "Two vehicles with lidar" with the Streams section and the lidar's point cloud
+image::visualization-lidar.png[Visualization tab during a live run: the Streams section at the top of the left menu with esmini's SensorView as ground truth and both streams shown, the sensor section of lidar.OSMPSensorDataOut at the bottom; the 3D view shows the car, the truck and trees covered by the lidar's detections colored by intensity, and the playback bar at 4.1 s]
+
+== Detected objects
+
+The sections *Detected moving objects* and *Detected stationary objects* show the objects a sensor model detected as translucent boxes.
+*Show detected objects* switches them on and off, and *Set Color* chooses their color.
+
+== Lidar and radar
+
+There is one section per sensor and kind, for example "Lidar detection 1" or "Radar reflection 2".
+Detections come from the sensor's SensorData; reflections come from the sensor view of the SensorData's first SensorView.
+Reflections are shown only when the sensor view configuration has a mounting position and a sensor ID.
+All points are placed on the host vehicle at the sensor's mounting position.
+
+Show detections / Show reflections:: Switches the points on and off.
+
+Color channel:: What the color of a point shows:
++
+[cols="1,1"]
+|===
+|Kind |Channels
+
+|Lidar detections
+|Sensor ID, Intensity, Reflectivity, Object ID, Rel. radial velocity
+
+|Radar detections
+|Sensor ID, RCS, Object ID, Rel. radial velocity
+
+|Lidar reflections
+|Signal strength, Time of flight, Doppler shift, Object ID
+
+|Radar reflections
+|Signal strength, Time of flight, Doppler shift
+|===
++
+*Sensor ID* draws all points in one color; choose it with *Set Color*.
+
+Value range:: The values mapped to the color scale; empty sets them automatically.
+Size:: The size of a point, 0.1 to 100 pixels.
+Shape:: Circle, Ring, Rose, Square or Star.
+
+Without camera, lidar or radar data, the left menu says "Neither camera, lidar nor radar available."
+
+== Cameras
+
+There is one section per camera with *Show image*.
+The images appear in the window *Camera Sensor View*, which shows the selected camera with thumbnails of all cameras.
+In a live run with several streams, cameras are named "<stream>: Camera <id>".
+
+Vecosim shows camera images in the formats MONO_U8_LIN, MONO_U16_LIN, RGB_U8_LIN and RGB_U16_LIN; see xref:osi-fields.adoc#cameras[Camera images].
+
+== Playback of traces
+
+For a trace, the playback bar has:
+
+[cols="1,1,3"]
+|===
+|Control |Shortcut |Action
+
+|Previous frame
+|kbd:[Left]
+|Shows the previous frame.
+
+|Play / Pause
+|kbd:[Space]
+|Plays or pauses the trace.
+
+|Next frame
+|kbd:[Right]
+|Shows the next frame.
+
+|Timeline
+|
+|Drag to go to a frame.
+|===
+
+The time display shows the time of the frame and the duration of the trace.
+For a running system, see xref:running-systems.adoc#controlling-the-run[Controlling the run]; a TCP stream has no playback bar.
+
+Vecosim remembers the options of the left menu between sessions.

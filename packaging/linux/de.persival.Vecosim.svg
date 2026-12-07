@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Persival GmbH -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Vecosim application icon. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1429 211 412 412" role="img"><title>Vecosim app icon</title><rect x="1429" y="211" width="412" height="412" rx="73" fill="#001B4D"/>
+<path fill="#FFFFFF" d="M1512 404.25H1585.25L1665 541H1593Z"/>
+<path fill="#00CBA7" d="M1593 541L1691 349H1765L1665 541Z"/>
+<path fill="#00CBA7" d="M1659 311Q1728 259 1797 315L1781 331Q1728 289 1675 328Z"/></svg>

@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+#
+# LeakSanitizer suppressions for third-party desktop libraries that intentionally keep allocations until process
+# exit (font configuration, GTK platform theme, text shaping, Mesa). Vecosim's own code is never suppressed.
+leak:libfontconfig
+leak:libpango
+leak:libglib
+leak:libgobject
+leak:libgio
+leak:libgtk
+leak:libgdk
+leak:libharfbuzz
+leak:libcairo
+leak:libdbus
+leak:libgallium
+leak:libGLX_mesa

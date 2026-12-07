@@ -1,0 +1,26 @@
+{{!-- SPDX-FileCopyrightText: 2026 Persival GmbH --}}
+{{!-- SPDX-License-Identifier: MPL-2.0 --}}
+{{!-- Replaces the default UI's placeholder navigation with Vecosim's own links. --}}
+<header class="header">
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <a class="navbar-item" href="{{{or site.url siteRootPath}}}">{{site.title}}</a>
+      <button class="navbar-burger" aria-controls="topbar-nav" aria-expanded="false" aria-label="Toggle main menu">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </div>
+    <div id="topbar-nav" class="navbar-menu">
+      <div class="navbar-end">
+        <a class="navbar-item" href="https://github.com/Persival-GmbH/Vecosim">GitHub</a>
+        <a class="navbar-item" href="https://github.com/Persival-GmbH/Vecosim/issues">Issues</a>
+        <div class="navbar-item">
+          <span class="control">
+            <a class="button is-primary" href="https://github.com/Persival-GmbH/Vecosim/releases/latest">Download</a>
+          </span>
+        </div>
+      </div>
+    </div>
+  </nav>
+</header>

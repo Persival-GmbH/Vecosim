@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+#
+# LeakSanitizer suppressions for the GPU run of the bundled lidar model under the sanitize preset: the closed-
+# source model and NVIDIA's OptiX and CUDA driver libraries keep allocations until the process exits. Only this test's
+# vecosim-cli process uses them; Vecosim's own code is never suppressed.
+leak:lidar_32layer.so
+leak:libnvoptix
+leak:libcuda
+leak:libnvidia

@@ -1,0 +1,275 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Editing a system
+
+A system connects FMUs and Vecosim's built-in nodes through OSI messages.
+Vecosim stores it as an SSP system structure description (`.ssd`).
+The *Orchestration* tab shows the open system as a graph and edits it.
+
+The main window has two tabs: *Orchestration* for the system and *Visualization* for the 3D view.
+Press kbd:[Ctrl+Tab] to switch between them.
+
+== System files
+
+The menu:File[] menu handles systems:
+
+[cols="1,1,3"]
+|===
+|Command |Shortcut |What it does
+
+|menu:File[New System]
+|kbd:[Ctrl+N]
+|Creates an empty system.
+
+|menu:File[Open...]
+|kbd:[Ctrl+O]
+|Opens a system file (`.ssd`).
+
+|menu:File[Open Recent]
+|
+|Lists the systems you opened last.
+
+|menu:File[Save]
+|kbd:[Ctrl+S]
+|Saves the system.
+
+|menu:File[Save As...]
+|kbd:[Ctrl+Shift+S]
+|Saves the system under a new name.
+|===
+
+You can also drop a system file onto the window or give it on the command line (`vecosim system.ssd`).
+Opening a system does not run it.
+
+The window title shows the system's file and `*` while it has unsaved changes.
+New, Open, closing the window and quitting ask whether to save them (*Save*, *Discard* or *Cancel*).
+
+Vecosim stores the paths of FMUs and of path parameters relative to the system file.
+Save As writes all paths relative to the new file; an FMU on another drive than the system file cannot be referenced and is refused with a hint.
+A system file that refers to files outside its folder by absolute path, such as a copy of an example system, keeps those paths absolute when you save it.
+
+Content of other tools in the system file, such as the layout of easySSP or the settings of OpenMCx, is kept when you save.
+See xref:ssd-annotations.adoc[] for the file format.
+
+== Layout of the tab
+
+Library (left)::
+The nodes you can add.
+Built-in::: *Visualizer* and *Trace Writer*.
+Bundled::: The FMUs shipped with Vecosim: *esmini* and *Lidar 32 layer*. The tooltip describes each FMU, names what it needs and shows its file.
+Recent FMUs::: The FMUs you added last. While there are none, the list shows the hint "FMUs you add appear here".
+Add FMU...::: Chooses an FMU file and adds it.
+
+Canvas (center)::
+One node per component with its name, kind and step size or rate, and one row per OSMP port with its OSI message type.
+Inputs are on the left of a node, outputs on the right.
+Connections run from outputs to inputs.
+The visualizer's ground-truth input is marked "GT".
+
+Properties (right)::
+The properties of the selected node or connection, or of the system when nothing is selected.
+
+The toolbar above the canvas has *Run* (kbd:[F5]), *Stop* (kbd:[Shift+F5]), *Check Configuration*, *Fit* and the zoom buttons.
+The status bar summarizes the problems of the system, for example "1 error, 2 warnings".
+
+.The Orchestration tab with the node esmini selected
+image::orchestration-esmini.png[Orchestration tab: the library with Built-in, Bundled and Recent FMUs on the left; the canvas with esmini selected and connected to view and trace writer; the properties of esmini on the right with FMU file, model data, step size 1/50, two Infos about unconnected optional inputs and the parameter table with use_viewer, xosc_path and esmini_args]
+
+== Adding nodes
+
+* Drag an entry of the library onto the canvas, or double-click it.
+* Click *Add FMU...* below the library.
+* Drop `.fmu` files from the file manager onto the canvas.
+* Right-click the empty canvas and choose *Add FMU...*, *Add Visualizer* or *Add Trace Writer*.
+
+Vecosim reads an added FMU at once, without unpacking it, and gives its node the FMU's ports.
+An FMU that cannot be used is added as well, and its node shows why.
+Until an FMU of an opened system has been read in the background, its parameters show "Reading FMU...".
+
+The built-in nodes:
+
+Visualizer::
+Shows the streams connected to it in the Visualization tab: GroundTruth, SensorView and SensorData.
+It has one input per stream, `OSMPIn[1]`, `OSMPIn[2]` and so on; a new input appears when you connect a stream to it.
+One of its inputs is the ground-truth source, whose ground truth is the 3D scene.
+A system has at most one visualizer; a system without one runs with an empty 3D view.
+
+Trace Writer::
+Records the OSI stream connected to its single input `OSMPIn` into a trace file in its output folder.
+A trace writer added to a saved system records into the folder `output` next to the system file.
+See xref:running-systems.adoc#trace-writer[Recording traces].
+
+== Connecting
+
+Drag from a port's handle to a port of the other direction.
+While you drag, the ports the connection can end at are highlighted and the others are dimmed; the status bar says why a hovered port does not fit.
+A connection needs matching OSI message types.
+
+* An input takes one connection; an output can feed any number of inputs.
+* Dropping a connection on an input that is already connected replaces its connection.
+* Dropping a connection on the visualizer adds a new input for it.
+
+== Editing
+
+* Drag nodes to move them.
+* Select with a click or a rubber band; menu:Edit[Select All] (kbd:[Ctrl+A]) selects everything on the canvas.
+* menu:Edit[Delete] (kbd:[Del]) removes the selected nodes and connections.
+* menu:Edit[Rename...] (kbd:[F2]) renames the selected node.
+* menu:Edit[Undo] (kbd:[Ctrl+Z]) and menu:Edit[Redo] (kbd:[Ctrl+Shift+Z]) revert and repeat every edit; the menu entries name the edit. Moving nodes by dragging is one step.
+
+When a text field has the keyboard focus, Undo, Redo, Delete and Select All act on the field's text instead of the system.
+
+=== Context menus
+
+Right-click on the canvas for these commands:
+
+[cols="1,3"]
+|===
+|Where |Commands
+
+|Empty canvas
+|Add FMU..., Add Visualizer, Add Trace Writer, Select All, Fit
+
+|Node
+|Rename..., Delete; for FMU nodes Locate FMU... and Update Node; for the visualizer Record All Visualized Streams; for a node with one output Record Selected Output
+
+|Output port
+|Show in Visualizer (connects the output to a new visualizer input), Record (adds a trace writer connected to it), Disconnect
+
+|Visualizer input
+|Use as Ground-Truth Source, Disconnect
+
+|Connection
+|Record Selected Output, Delete
+|===
+
+=== Recording
+
+menu:Edit[Record Selected Output] (kbd:[Ctrl+R]) adds a trace writer that records the output of the selected connection, or of the selected node if it has exactly one output.
+menu:Edit[Record All Visualized Streams] (kbd:[Ctrl+Shift+R]) adds a trace writer for every stream the visualizer shows that is not recorded yet.
+Both shortcuts work while the Orchestration tab is shown.
+The trace writers are ordinary nodes of the system, so a headless run records the same streams.
+
+=== Changed and missing FMUs
+
+When an FMU was rebuilt with other ports, its node keeps its ports and says what changed.
+*Update Node* (in the properties or the node's context menu) takes the FMU's ports and removes the connections of removed ports.
+
+When the FMU file of a node is not found, the node says so.
+*Locate FMU...* (context menu) or *Locate...* (properties) points the node to the file.
+
+== The properties panel
+
+Edit a field and press kbd:[Enter], or move the focus away, to commit the change as one undo step.
+Text that is not valid, such as a step size of 0 or a word in a number, is shown in the error color with the reason as tooltip and is not committed.
+
+=== The system
+
+With nothing selected, the panel shows the system:
+
+Name:: The system's name.
+File:: The system file, or "Not saved yet".
+Start time (s):: The simulation time of the first step.
+End time (s):: The simulation time at which the run ends; empty to run until you stop it.
+End type:: *End time*: the run ends at the end time. *First component finishes*: the run also ends when the first FMU has finished, for example when esmini's scenario has ended. See xref:running-systems.adoc#end[When a run ends].
+Pacing:: *Real time*, *Unlimited* or *Not set*. The pacing a run of this system starts with in the GUI; not set, the run starts with your last choice in the playback bar.
+
+All of these are stored in the system file.
+The panel also lists the problems of the system itself.
+
+=== An FMU node
+
+* Its name, kind, FMU file and the data of its model description: model, FMI version, OSI version and the tool it was generated by.
+* *Step size*: in seconds, as a decimal or a fraction, for example `0.05` or `1/30`. Empty uses the FMU's default step size from its model description, else 0.1 s. The rate is shown next to it.
+* Its ports and its problems.
+* Its parameters, see below.
+
+=== Parameters
+
+The parameter table lists the FMU's parameters with their values and types.
+Values set in the system are bold, the FMU's defaults are greyed, and values the FMU does not know are marked.
+
+* Type in the filter field to show only matching parameters.
+* Double-click a value, or start typing, to edit it.
+* Switch Boolean parameters with their check box.
+* *Reset* removes the value from the system, so that the FMU's default applies.
+* *Browse...* chooses a file or folder for a path parameter.
+
+Vecosim decides automatically whether a String parameter is a path:
+
+* the system file marks it as a path,
+* its name ends in `path`, `file`, `folder`, `dir`, `directory` or `xosc` (for example `xosc_path` or `config_file`),
+* its default value contains a slash or looks like a file name, or
+* you chose its value with *Browse...*.
+
+Enter a path absolute or relative to the system's folder.
+Vecosim saves it relative to the system file.
+
+=== A trace writer
+
+*Output folder*: the folder the trace file is written to, typed or chosen with *Browse...*.
+A relative folder needs a saved system.
+A trace writer without an output folder is an error, so a system with one does not run.
+
+=== The visualizer
+
+Its inputs with the stream connected to each, the ground-truth source, and *Record All Visualized Streams*.
+
+=== A connection
+
+Its ends (*From*, *To*), its OSI message type and its problems.
+
+== Problems and Check Configuration
+
+Vecosim checks the system after every edit.
+A node with problems has a badge with a tooltip, and the status bar shows the summary.
+*Check Configuration* in the toolbar lists all problems with their *Severity*, *Where* they are, the *Problem* and *How to fix it*.
+
+.Check Configuration after the trace writer's input was disconnected
+image::check-configuration.png[Problems dialog with 0 errors, 1 warning and 2 infos: two Infos about the unconnected optional inputs of esmini and a Warning that the trace writer records nothing because its input is not connected]
+
+Among others, Vecosim checks:
+
+* that connected ports carry the same OSI message type,
+* that every input is connected (unconnected optional closed-loop inputs, such as TrafficUpdate or TrafficCommandUpdate, are only Infos),
+* that each FMU is an FMI 2.0 Co-Simulation FMU with OSMP ports and a binary for this platform (FMI 3.0 and Model Exchange are rejected),
+* that an FMU that can be instantiated only once per process is used only once,
+* that each FMU file exists, and that the system's ports and parameters still exist in the FMU,
+* that esmini has a scenario and every trace writer has an output folder,
+* that the system has at most one visualizer and its inputs are connected to GroundTruth, SensorView or SensorData.
+
+*Run* refuses to start a system with errors.
+See xref:errors-and-logs.adoc[] for severities.
+
+== Keyboard use on the canvas
+
+Click the canvas or move the keyboard focus to it, then:
+
+[cols="1,3"]
+|===
+|Key |Action
+
+|kbd:[Tab], kbd:[Shift+Tab]
+|Select the next or previous node, from left to right, then top to bottom, wrapping around. The node with the focus has a dashed ring.
+
+|Arrow keys
+|Move the selected nodes by one unit. All presses until another key, a click or a focus change are one undo step.
+
+|kbd:[Shift] + arrow keys
+|Move the selected nodes by one grid spacing.
+
+|kbd:[F]
+|Fit: show the whole system.
+
+|kbd:[Escape]
+|Clear the selection.
+|===
+
+Zoom with the mouse wheel, kbd:[Ctrl+=] or kbd:[Ctrl] and the plus key (zoom in), kbd:[Ctrl+-] (zoom out) and kbd:[Ctrl+0] (100%) while the keyboard focus is in the Orchestration tab.
+Pan with the middle mouse button.
+See xref:keyboard-shortcuts.adoc[] for all shortcuts.
+
+== While a system runs
+
+While a system runs, the Orchestration tab cannot be edited.
+A banner says so and offers *Stop*.

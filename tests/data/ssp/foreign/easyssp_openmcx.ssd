@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- SPDX-FileCopyrightText: 2026 Persival GmbH -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Synthetic fixture with the constructs that easySSP and OpenMCx write (no file of these tools is copied): easySSP and
+     OpenMCx annotations, connector, connection, element and system geometry, descriptions, a parameter mapping, a
+     signal dictionary, an unknown namespace, an ignored Boolean connector, a configuration connection and comments. -->
+<ssd:SystemStructureDescription version="1.0" name="Root-System" generationTool="Synthetic Tool 1.2" generationDateAndTime="2026-01-02T03:04:05Z" xmlns:ssc="http://ssp-standard.org/SSP1/SystemStructureCommon" xmlns:ssb="http://ssp-standard.org/SSP1/SystemStructureSignalDictionary" xmlns:ssd="http://ssp-standard.org/SSP1/SystemStructureDescription" xmlns:easySSP="http://xsd.easy-ssp.com/SSPModel" xmlns:ssv="http://ssp-standard.org/SSP1/SystemStructureParameterValues" xmlns:ssm="http://ssp-standard.org/SSP1/SystemStructureParameterMapping" xmlns:acme="urn:example:acme" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://ssp-standard.org/SSP1/SystemStructureDescription SystemStructureDescription.xsd">
+    <ssd:System name="Root-System" description="A source, a sensor and a writer">
+        <ssd:ParameterBindings>
+            <ssd:ParameterBinding>
+                <ssd:ParameterValues>
+                    <ssv:ParameterSet version="1.0" name="Internal Parameter-Set">
+                        <ssv:Parameters/>
+                    </ssv:ParameterSet>
+                </ssd:ParameterValues>
+            </ssd:ParameterBinding>
+        </ssd:ParameterBindings>
+        <ssd:Elements>
+            <ssd:Component type="application/x-fmu-sharedlibrary" source="fmus/source.fmu" implementation="CoSimulation" name="source" description="Scenario player">
+                <ssd:Connectors>
+                    <ssd:Connector name="OSMPSensorViewOut.base.lo" kind="output">
+                        <ssc:Integer/>
+                        <ssd:ConnectorGeometry x="1.0" y="0.75"/>
+                    </ssd:Connector>
+                    <ssd:Connector name="OSMPSensorViewOut.base.hi" kind="output">
+                        <ssc:Integer/>
+                        <ssd:ConnectorGeometry x="1.0" y="0.5"/>
+                    </ssd:Connector>
+                    <ssd:Connector name="OSMPSensorViewOut.size" kind="output">
+                        <ssc:Integer/>
+                        <ssd:ConnectorGeometry x="1.0" y="0.25"/>
+                    </ssd:Connector>
+                    <ssd:Connector name="OSMPSensorViewInConfig.base.lo" kind="output"><ssc:Integer/></ssd:Connector>
+                    <ssd:Connector name="OSMPSensorViewInConfig.base.hi" kind="output"><ssc:Integer/></ssd:Connector>
+                    <ssd:Connector name="OSMPSensorViewInConfig.size" kind="output"><ssc:Integer/></ssd:Connector>
+                    <ssd:Connector name="valid" kind="output" description="Simulation is valid">
+                        <ssc:Boolean/>
+                        <ssd:ConnectorGeometry x="1.0" y="0.1"/>
+                    </ssd:Connector>
+                </ssd:Connectors>
+                <ssd:ElementGeometry x1="-704.0" y1="-168.0" x2="-401.0" y2="51.0" iconFixedAspectRatio="true"/>
+                <ssd:ParameterBindings>
+                    <ssd:ParameterBinding>
+                        <ssd:ParameterValues>
+                            <ssv:ParameterSet version="1.0" name="Internal Parameter-Set" generationTool="Synthetic Tool 1.2">
+                                <ssv:Parameters>
+                                    <!-- the scenario -->
+                                    <ssv:Parameter name="scenario" description="Scenario file name">
+                                        <ssv:String value="highway.xosc"/>
+                                    </ssv:Parameter>
+                                    <ssv:Parameter name="use_viewer">
+                                        <ssv:Boolean value="false"/>
+                                    </ssv:Parameter>
+                                </ssv:Parameters>
+                            </ssv:ParameterSet>
+                        </ssd:ParameterValues>
+                        <ssd:ParameterMapping>
+                            <ssm:ParameterMapping version="1.0">
+                                <ssm:MappingEntry source="scenario_name" target="scenario"/>
+                            </ssm:ParameterMapping>
+                        </ssd:ParameterMapping>
+                    </ssd:ParameterBinding>
+                </ssd:ParameterBindings>
+                <ssd:Annotations>
+                    <ssc:Annotation type="com.avl.model.connect.ssp.component"
+                                    xmlns:mc="com.avl.model.connect.ssp.component">
+                        <!-- the coupling step size -->
+                        <mc:Component deltaTime="0.05" />
+                    </ssc:Annotation>
+                    <ssc:Annotation type="com.example.acme">
+                        <acme:Settings colour="blue">Kept text &amp; more</acme:Settings>
+                    </ssc:Annotation>
+                </ssd:Annotations>
+            </ssd:Component>
+            <ssd:Component type="application/x-fmu-sharedlibrary" source="fmus/sensor.fmu" implementation="CoSimulation" name="sensor" description="">
+                <ssd:Connectors>
+                    <ssd:Connector name="OSMPSensorViewIn.base.lo" kind="input">
+                        <ssc:Integer/>
+                        <ssd:ConnectorGeometry x="0.0" y="0.75"/>
+                    </ssd:Connector>
+                    <ssd:Connector name="OSMPSensorViewIn.base.hi" kind="input">
+                        <ssc:Integer/>
+                        <ssd:ConnectorGeometry x="0.0" y="0.5"/>
+                    </ssd:Connector>
+                    <ssd:Connector name="OSMPSensorViewIn.size" kind="input">
+                        <ssc:Integer/>
+                        <ssd:ConnectorGeometry x="0.0" y="0.25"/>
+                    </ssd:Connector>
+                    <ssd:Connector name="OSMPSensorViewInConfigRequest.base.lo" kind="input"><ssc:Integer/></ssd:Connector>
+                    <ssd:Connector name="OSMPSensorViewInConfigRequest.base.hi" kind="input"><ssc:Integer/></ssd:Connector>
+                    <ssd:Connector name="OSMPSensorViewInConfigRequest.size" kind="input"><ssc:Integer/></ssd:Connector>
+                    <ssd:Connector name="OSMPSensorDataOut.base.lo" kind="output">
+                        <ssc:Integer/>
+                        <ssd:ConnectorGeometry x="1.0" y="0.75"/>
+                    </ssd:Connector>
+                    <ssd:Connector name="OSMPSensorDataOut.base.hi" kind="output">
+                        <ssc:Integer/>
+                        <ssd:ConnectorGeometry x="1.0" y="0.5"/>
+                    </ssd:Connector>
+                    <ssd:Connector name="OSMPSensorDataOut.size" kind="output">
+                        <ssc:Integer/>
+                        <ssd:ConnectorGeometry x="1.0" y="0.25"/>
+                    </ssd:Connector>
+                </ssd:Connectors>
+                <ssd:ElementGeometry x1="-133.5" y1="-167.5" x2="147.5" y2="44.5"/>
+                <ssd:ParameterBindings>
+                    <ssd:ParameterBinding>
+                        <ssd:ParameterValues>
+                            <ssv:ParameterSet version="1.0" name="Internal Parameter-Set">
+                                <ssv:Parameters>
+                                    <ssv:Parameter name="mounting_pos_x" description="Mounting position x in m">
+                                        <ssv:Real value="1.2" unit="m"/>
+                                    </ssv:Parameter>
+                                </ssv:Parameters>
+                            </ssv:ParameterSet>
+                        </ssd:ParameterValues>
+                    </ssd:ParameterBinding>
+                </ssd:ParameterBindings>
+            </ssd:Component>
+            <ssd:Component type="application/x-fmu-sharedlibrary" source="fmus/writer.fmu" implementation="CoSimulation" name="writer" description="Generic trace file writer">
+                <ssd:Connectors>
+                    <ssd:Connector name="OSIIn.base.lo" kind="input">
+                        <ssc:Integer/>
+                        <ssd:ConnectorGeometry x="0.0" y="0.75"/>
+                    </ssd:Connector>
+                    <ssd:Connector name="OSIIn.base.hi" kind="input">
+                        <ssc:Integer/>
+                        <ssd:ConnectorGeometry x="0.0" y="0.5"/>
+                    </ssd:Connector>
+                    <ssd:Connector name="OSIIn.size" kind="input">
+                        <ssc:Integer/>
+                        <ssd:ConnectorGeometry x="0.0" y="0.25"/>
+                    </ssd:Connector>
+                </ssd:Connectors>
+                <ssd:ElementGeometry x1="300.0" y1="-150.0" x2="500.0" y2="50.0"/>
+            </ssd:Component>
+        </ssd:Elements>
+        <ssd:Connections>
+            <ssd:Connection startElement="source" startConnector="OSMPSensorViewOut.base.lo" endElement="sensor" endConnector="OSMPSensorViewIn.base.lo" suppressUnitConversion="false"/>
+            <ssd:Connection startElement="source" startConnector="OSMPSensorViewOut.base.hi" endElement="sensor" endConnector="OSMPSensorViewIn.base.hi" suppressUnitConversion="false"/>
+            <ssd:Connection startElement="source" startConnector="OSMPSensorViewOut.size" endElement="sensor" endConnector="OSMPSensorViewIn.size" suppressUnitConversion="false"/>
+            <ssd:Connection startElement="sensor" startConnector="OSMPSensorDataOut.base.lo" endElement="writer" endConnector="OSIIn.base.lo" suppressUnitConversion="false">
+                <ssd:ConnectionGeometry pointsX="200.0 250.0" pointsY="-50.0 -50.0"/>
+                <ssd:Annotations>
+                    <ssc:Annotation type="com.example.acme.connection"><acme:Route style="straight"/></ssc:Annotation>
+                </ssd:Annotations>
+            </ssd:Connection>
+            <ssd:Connection startElement="sensor" startConnector="OSMPSensorDataOut.base.hi" endElement="writer" endConnector="OSIIn.base.hi" suppressUnitConversion="false"/>
+            <ssd:Connection startElement="sensor" startConnector="OSMPSensorDataOut.size" endElement="writer" endConnector="OSIIn.size" suppressUnitConversion="false"/>
+            <ssd:Connection startElement="sensor" startConnector="OSMPSensorViewInConfigRequest.base.lo" endElement="source" endConnector="OSMPSensorViewInConfig.base.lo"/>
+            <ssd:Connection startElement="sensor" startConnector="OSMPSensorViewInConfigRequest.base.hi" endElement="source" endConnector="OSMPSensorViewInConfig.base.hi"/>
+            <ssd:Connection startElement="sensor" startConnector="OSMPSensorViewInConfigRequest.size" endElement="source" endConnector="OSMPSensorViewInConfig.size"/>
+        </ssd:Connections>
+        <ssd:SignalDictionaries>
+            <ssd:SignalDictionary name="signals">
+                <ssb:SignalDictionary version="1.0">
+                    <ssb:DictionaryEntry name="valid"><ssc:Boolean/></ssb:DictionaryEntry>
+                </ssb:SignalDictionary>
+            </ssd:SignalDictionary>
+        </ssd:SignalDictionaries>
+        <ssd:SystemGeometry x1="-904.0" y1="-368.0" x2="547.5" y2="251.0"/>
+        <ssd:GraphicalElements>
+            <ssd:Note x1="-900.0" y1="200.0" x2="-700.0" y2="250.0" text="Synthetic test system"/>
+        </ssd:GraphicalElements>
+        <ssd:Annotations>
+            <ssc:Annotation type="com.example.acme.system"><acme:Layer name="sensors"/></ssc:Annotation>
+        </ssd:Annotations>
+    </ssd:System>
+    <ssd:Units>
+        <ssc:Unit name="m"><ssc:BaseUnit m="1"/></ssc:Unit>
+    </ssd:Units>
+    <ssd:DefaultExperiment startTime="0.0" stopTime="18.0">
+        <ssd:Annotations>
+            <!-- additional OpenMCx specific simulation parameters -->
+            <ssc:Annotation type="com.avl.model.connect.ssp.task"
+                            xmlns:mc="com.avl.model.connect.ssp.task">
+                <!-- simulation will end when the stopTime is reached -->
+                <mc:Task stepType="sequential" deltaTime="0.1" endType="end_time"/>
+            </ssc:Annotation>
+        </ssd:Annotations>
+    </ssd:DefaultExperiment>
+    <ssd:Annotations>
+        <ssc:Annotation type="com.easy-ssp.easy.ssp-model">
+            <easySSP:ParameterVariants>
+                <easySSP:ParameterVariant name="Parameter-Variant" isBase="true"/>
+            </easySSP:ParameterVariants>
+        </ssc:Annotation>
+    </ssd:Annotations>
+</ssd:SystemStructureDescription>

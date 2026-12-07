@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+
+# Pulls the Git LFS files of the checked-out commit through the Actions cache. Every download from LFS counts against
+# the organization's LFS bandwidth, and a pull request runs several jobs that each need the same files (the example
+# trace, the lidar model, the 3D models and the sky, about 180 MB), so the objects are cached under a key made of their
+# object ids: only a commit that adds or changes LFS files downloads anything, and only the new objects.
+#
+# Use it after actions/checkout without `lfs: true`.
+name: Pull Git LFS files with a cache
+description: Restores the LFS objects from the Actions cache, downloads only the missing ones and checks the files out.
+inputs:
+  include:
+    description: Paths to pull, as for `git lfs pull --include`, e.g. "docs/**"; empty for all LFS files.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    # The list of object ids is the cache key: the same files share one cache entry across branches and jobs.
+    - name: List the LFS objects
+      id: list
+      shell: bash
+      env:
+        INCLUDE: ${{ inputs.include }}
+      run: |
+        git lfs ls-files --long ${INCLUDE:+--include "${INCLUDE}"} | cut -d ' ' -f 1 | sort > .lfs-objects.txt
+        # The paths as part of the cache key, with only letters and digits.
+        echo "scope=$(printf '%s' "${INCLUDE:-all}" | tr -c 'A-Za-z0-9' '_')" >> "${GITHUB_OUTPUT}"
+
+    - name: Restore the LFS objects
+      uses: actions/cache@v4
+      with:
+        path: .git/lfs/objects
+        key: lfs-${{ runner.os }}-${{ steps.list.outputs.scope }}-${{ hashFiles('.lfs-objects.txt') }}
+        # An older entry still holds most objects; then only the new ones are downloaded.
+        restore-keys: lfs-${{ runner.os }}-${{ steps.list.outputs.scope }}-
+
+    - name: Pull the LFS files
+      shell: bash
+      env:
+        INCLUDE: ${{ inputs.include }}
+      run: |
+        rm .lfs-objects.txt
+        git lfs pull ${INCLUDE:+--include "${INCLUDE}"}

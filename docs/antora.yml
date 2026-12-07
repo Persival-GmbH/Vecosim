@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+
+# The Vecosim documentation as an Antora component. Unversioned for v1.0: the site has one version.
+name: vecosim
+title: Vecosim
+version: ~
+nav:
+  - modules/ROOT/nav.adoc
+asciidoc:
+  attributes:
+    # Enables the kbd:[] and menu:[] macros.
+    experimental: ''
+    idprefix: ''
+    idseparator: '-'
+    repo-url: https://github.com/Persival-GmbH/Vecosim

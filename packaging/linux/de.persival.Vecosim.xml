@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Persival GmbH -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Binary OSI trace files. Only the type is registered; which application opens it by default stays the
+     user's choice (no mimeapps.list entry). -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-osi-trace">
+    <comment>OSI trace</comment>
+    <sub-class-of type="application/octet-stream"/>
+    <glob pattern="*.osi"/>
+  </mime-type>
+</mime-info>

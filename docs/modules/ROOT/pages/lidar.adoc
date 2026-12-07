@@ -1,0 +1,104 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Lidar 32 layer
+
+*Lidar 32 layer* (`lidar_32layer.fmu`) is Persival's free sensor model of a generic 32-layer spinning lidar.
+It reads a SensorView and outputs SensorData with lidar detections, which the visualizer shows as a point cloud.
+
+The FMU is in the folder `fmus` of the installation (`/usr/share/vecosim/fmus/lidar_32layer.fmu` on Linux, `C:\Program Files\Vecosim\fmus\lidar_32layer.fmu` on Windows) and in the library of the Orchestration tab under *Bundled* as *Lidar 32 layer*.
+The example system "Two vehicles with lidar" uses it; see xref:first-run.adoc[].
+
+.The example system "Two vehicles with lidar"
+image::orchestration-lidar.png[Orchestration tab with the nodes esmini, lidar, view and trace writer: esmini's SensorView goes to the lidar and to the visualizer, the lidar's SensorData to the visualizer and the trace writer]
+
+== License
+
+The lidar model is free to use, also commercially, but it is closed source and not under Vecosim's license.
+Its own license, `lidar_32layer_LICENSE.md`, is installed next to the FMU and shown in menu:Help[About Vecosim] under "Bundled sensor models".
+You may redistribute the FMU only unmodified and together with its license file.
+
+Persival GmbH also offers commercial sensor models; see https://www.persival.de[www.persival.de^].
+
+[#requirements]
+== Requirements
+
+An NVIDIA RTX GPU::
+The model ray-traces with CUDA and NVIDIA OptiX, so it needs an NVIDIA RTX GPU with the NVIDIA driver.
+Without one, its first step fails with the model's error "No CUDA capable NVIDIA GPU found"; with an NVIDIA driver that is too old, the error names the CUDA version the driver supports and the one the model needs. Vecosim adds the hint that the model needs an NVIDIA RTX GPU with a current driver.
+On laptops with two GPUs, Vecosim starts its engine on the dedicated GPU.
+
+An NVIDIA driver for the model's CUDA version::
+The driver brings CUDA; no CUDA Toolkit is needed.
+OptiX compiles the model's GPU code with the driver when the model starts, so the driver must support the model's CUDA version:
++
+[cols="1,2,2"]
+|===
+| |Linux |Windows
+
+|NVIDIA driver
+|535 or later
+|595 or later
+
+|CUDA version of the driver
+|12.2 or later
+|13.2 or later
+|===
++
+`nvidia-smi` shows the driver version and the CUDA version it supports.
+
+OpenMATERIAL 3D models::
+The environment and every object of the ground truth need an OpenMATERIAL 3D model (`.xoma`) as their `model_reference`, such as the example models in the folder `examples/models` of the installation or the models of the https://github.com/Persival-GmbH/asam-openx-assets[ASAM OpenX assets^].
+A model reference the lidar cannot use is reported as an error that names the object and the file; a scenario with other 3D models, for example `.osgb` files, makes its first step fail.
+
+== Model
+
+* FMI 2.0 Co-Simulation, OSMP with OSI 3.8.0, version 0.6.0.
+* Default step size 0.1 s.
+
+[cols="1,1,3"]
+|===
+|Port |Message type |Description
+
+|`OSMPSensorViewIn`
+|SensorView (input)
+|The ground truth, for example from esmini.
+
+|`OSMPSensorDataOut`
+|SensorData (output)
+|The lidar detections.
+
+|`OSMPSensorViewInConfigRequest`, `OSMPSensorViewInConfig`
+|SensorViewConfiguration
+|The sensor view configuration; Vecosim handles it, see xref:own-fmus.adoc#sensor-view-configuration[Sensor view configuration].
+|===
+
+== Parameters
+
+[cols="1,1,1,3"]
+|===
+|Parameter |Type |Default |Description
+
+|`sensor_id`
+|Integer
+|0
+|The sensor ID in the output; the section in the Visualization tab is named after it ("Lidar detection <id>").
+
+|`mounting_pos_x`, `mounting_pos_y`, `mounting_pos_z`
+|Real
+|0.0, 0.0, 2.0
+|The mounting position of the sensor on the host vehicle, in meters.
+
+|`mounting_orient_yaw`, `mounting_orient_pitch`, `mounting_orient_roll`
+|Real
+|0.0
+|The mounting orientation of the sensor.
+
+|`return_mode`
+|Integer
+|0
+|The returns reported per beam: 0 strongest; 1 last; 2 dual (last and strongest, or last and second strongest if the last return is also the strongest).
+|===
+
+The example system mounts the lidar at `mounting_pos_x` = 1.2 m, `mounting_pos_y` = 0 m and `mounting_pos_z` = 1.6 m.
+
+The model runs on Linux and Windows, each 64-bit on x86-64; see <<requirements>> for the NVIDIA driver each needs.

@@ -1,0 +1,60 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+
+# The documentation website (docs/, Antora). Version tags and manual runs build the site and publish it to GitHub
+# Pages; pull requests that change the documentation or this workflow only build it, so broken pages show up before
+# the merge. Antora 3 is run with npx (the antora package bundles the CLI and the site generator), so the repository
+# needs no package.json; the same command builds the site locally: npx antora@3 docs/antora-playbook.yml
+name: Documentation
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "docs/**"
+      - ".github/workflows/docs.yml"
+      - ".github/actions/lfs-pull/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # The screenshots are stored with Git LFS; the docs need no other LFS files.
+      - uses: ./.github/actions/lfs-pull
+        with:
+          include: "docs/**"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build the site
+        run: npx --yes antora@3 docs/antora-playbook.yml
+      - name: Upload the site for GitHub Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/build/site
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

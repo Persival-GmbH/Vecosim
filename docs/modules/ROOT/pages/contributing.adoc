@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Contributing
+
+Vecosim is developed openly at {repo-url}[GitHub^].
+Contributions are welcome: bug reports, feature requests, documentation and code.
+
+* Report bugs and request features in the {repo-url}/issues[issues^]. For a bug, attach the log files of the session (menu:Help[Open Log Folder]; see xref:errors-and-logs.adoc#log-files[Log files]).
+* Read the {repo-url}/blob/main/CONTRIBUTING.md[contribution guidelines^] before you open a pull request.
+* To build Vecosim and run its tests, see xref:building.adoc[].
+
+The documentation you are reading is part of the repository, in the folder `docs`.
+Improvements to it are contributions as well.

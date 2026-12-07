@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Persival GmbH
+SPDX-License-Identifier: MPL-2.0
+
+Vecosim test FMU (tests/fmus/vecosim_test_fmu.cpp): fails, finishes, logs, crashes and hangs on request. The
+parameters ending in "_at" are times in seconds at which the FMU acts in fmi2DoStep; negative values disable them. The
+OSMP variables and annotation are filled in by CMake for the variants with OSMP ports (TestSource, TestSensor, ...).
+-->
+<fmiModelDescription fmiVersion="2.0" modelName="@VECOSIM_TEST_FMU_NAME@" guid="{8c4e810f-3df3-4a00-8276-176fa3c9f0a1}"
+    description="Vecosim test FMU" generationTool="Vecosim tests" variableNamingConvention="flat">
+  <CoSimulation modelIdentifier="@VECOSIM_TEST_FMU_NAME@" canHandleVariableCommunicationStepSize="true"@VECOSIM_TEST_FMU_COSIMULATION_ATTRIBUTES@/>
+  <LogCategories>
+    <Category name="logAll" description="Messages of every step (log_every_step)"/>
+    <Category name="logStatusWarning" description="Requested warnings"/>
+    <Category name="logStatusError" description="Requested and detected errors"/>
+    <Category name="logStatusFatal" description="Requested fatal errors"/>
+  </LogCategories>
+  <DefaultExperiment startTime="0" stopTime="1" stepSize="0.1"/>
+@VECOSIM_TEST_FMU_OSMP_ANNOTATION@  <ModelVariables>
+    <ScalarVariable name="finish_at" valueReference="0" causality="parameter" variability="fixed" description="Discard with fmi2Terminated"><Real start="-1"/></ScalarVariable>
+    <ScalarVariable name="error_at" valueReference="1" causality="parameter" variability="fixed" description="Return fmi2Error"><Real start="-1"/></ScalarVariable>
+    <ScalarVariable name="fatal_at" valueReference="2" causality="parameter" variability="fixed" description="Return fmi2Fatal"><Real start="-1"/></ScalarVariable>
+    <ScalarVariable name="warning_at" valueReference="3" causality="parameter" variability="fixed" description="Return fmi2Warning from this time on"><Real start="-1"/></ScalarVariable>
+    <ScalarVariable name="discard_at" valueReference="4" causality="parameter" variability="fixed" description="Discard without fmi2Terminated"><Real start="-1"/></ScalarVariable>
+    <ScalarVariable name="end_time" valueReference="5" causality="output" variability="discrete" initial="exact" description="End of the last step"><Real start="0"/></ScalarVariable>
+    <ScalarVariable name="steps" valueReference="0" causality="output" variability="discrete" initial="exact" description="Number of steps"><Integer start="0"/></ScalarVariable>
+    <ScalarVariable name="log_every_step" valueReference="0" causality="parameter" variability="fixed" description="Log a message in every step"><Boolean start="false"/></ScalarVariable>
+    <ScalarVariable name="terminated_status_fails" valueReference="1" causality="parameter" variability="fixed" description="fmi2GetBooleanStatus fails"><Boolean start="false"/></ScalarVariable>
+    <ScalarVariable name="check_thread" valueReference="2" causality="parameter" variability="fixed" description="Fail on calls from another thread than fmi2Instantiate"><Boolean start="false"/></ScalarVariable>
+    <ScalarVariable name="label" valueReference="0" causality="parameter" variability="fixed" description="Text added to the messages"><String start="test"/></ScalarVariable>
+    <ScalarVariable name="crash_at" valueReference="6" causality="parameter" variability="fixed" description="Write through a null pointer in fmi2DoStep"><Real start="-1"/></ScalarVariable>
+    <ScalarVariable name="hang_at" valueReference="7" causality="parameter" variability="fixed" description="Sleep in fmi2DoStep until the process is killed"><Real start="-1"/></ScalarVariable>
+@VECOSIM_TEST_FMU_OSMP_VARIABLES@  </ModelVariables>
+  <ModelStructure>
+    <Outputs>
+      <Unknown index="6"/>
+      <Unknown index="7"/>
+@VECOSIM_TEST_FMU_OSMP_OUTPUTS@    </Outputs>
+  </ModelStructure>
+</fmiModelDescription>

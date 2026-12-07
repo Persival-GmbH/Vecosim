@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+
+name: Bug report
+description: Something does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug. Please search the existing issues first. Security vulnerabilities are reported
+        privately, see SECURITY.md.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest steps that show the problem, ideally with one of the example systems or traces.
+      placeholder: |
+        1. Help > Open Example System > Two vehicles
+        2. Run (F5)
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Vecosim version
+      description: The output of `vecosim --version`, or Help > About Vecosim.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and GPU
+      placeholder: Ubuntu 24.04, NVIDIA RTX 4070 with driver 570
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log file
+      description: |
+        Attach or paste the relevant part of the log file (Help > Open Log Folder). Remove anything you do not want to
+        publish, such as file paths.
+      render: text

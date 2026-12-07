@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Persival GmbH -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Test system: the OSMP example FMUs OSMPDummySource (SensorView) and OSMPDummySensor (SensorData), and a trace
+     writer recording the SensorData into the folder "output" next to this file, and a visualizer that shows the source's
+     SensorView (its ground truth) and the sensor's SensorData in the GUI. The build copies the two FMUs into the folder
+     "fmus" next to the copy of this file in the build tree (tests/cli/dummy_sensor). Open it in the GUI with
+     vecosim dummy_sensor.ssd and run it with Run (F5), or open and run it at once with the GUI's command line
+     option "run"; run it headless with vecosim-cli run dummy_sensor.ssd (the visualizer is skipped). -->
+<ssd:SystemStructureDescription version="1.0" name="dummy_sensor"
+    xmlns:ssd="http://ssp-standard.org/SSP1/SystemStructureDescription"
+    xmlns:ssc="http://ssp-standard.org/SSP1/SystemStructureCommon"
+    xmlns:ssv="http://ssp-standard.org/SSP1/SystemStructureParameterValues"
+    xmlns:vc="http://persival.de/vecosim/ssd/1">
+  <ssd:System name="dummy_sensor">
+    <ssd:Elements>
+      <ssd:Component name="source" source="fmus/OSMPDummySource.fmu" implementation="CoSimulation">
+        <ssd:Connectors>
+          <ssd:Connector name="OSMPSensorViewOut.base.lo" kind="output"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPSensorViewOut.base.hi" kind="output"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPSensorViewOut.size" kind="output"><ssc:Integer/></ssd:Connector>
+        </ssd:Connectors>
+        <ssd:ElementGeometry x1="0" y1="-60" x2="240" y2="60"/>
+        <ssd:Annotations>
+          <ssc:Annotation type="de.persival.vecosim"><vc:Component stepSize="1/50"/></ssc:Annotation>
+        </ssd:Annotations>
+      </ssd:Component>
+      <ssd:Component name="sensor" source="fmus/OSMPDummySensor.fmu" implementation="CoSimulation">
+        <ssd:Connectors>
+          <ssd:Connector name="OSMPSensorViewIn.base.lo" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPSensorViewIn.base.hi" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPSensorViewIn.size" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPSensorDataOut.base.lo" kind="output"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPSensorDataOut.base.hi" kind="output"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPSensorDataOut.size" kind="output"><ssc:Integer/></ssd:Connector>
+        </ssd:Connectors>
+        <ssd:ElementGeometry x1="320" y1="-80" x2="580" y2="60"/>
+        <ssd:ParameterBindings>
+          <ssd:ParameterBinding>
+            <ssd:ParameterValues>
+              <ssv:ParameterSet version="1.0" name="parameters">
+                <ssv:Parameters>
+                  <ssv:Parameter name="nominalrange"><ssv:Real value="135"/></ssv:Parameter>
+                </ssv:Parameters>
+              </ssv:ParameterSet>
+            </ssd:ParameterValues>
+          </ssd:ParameterBinding>
+        </ssd:ParameterBindings>
+        <ssd:Annotations>
+          <ssc:Annotation type="de.persival.vecosim"><vc:Component stepSize="1/10"/></ssc:Annotation>
+        </ssd:Annotations>
+      </ssd:Component>
+      <ssd:Component name="trace writer" type="application/x-vecosim-trace-writer"
+          source="urn:de.persival.vecosim:trace-writer">
+        <ssd:Connectors>
+          <ssd:Connector name="OSMPIn.base.lo" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPIn.base.hi" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPIn.size" kind="input"><ssc:Integer/></ssd:Connector>
+        </ssd:Connectors>
+        <ssd:ElementGeometry x1="680" y1="-200" x2="900" y2="-120"/>
+        <ssd:ParameterBindings>
+          <ssd:ParameterBinding>
+            <ssd:ParameterValues>
+              <ssv:ParameterSet version="1.0" name="parameters">
+                <ssv:Parameters>
+                  <ssv:Parameter name="output_folder"><ssv:String value="output"/></ssv:Parameter>
+                </ssv:Parameters>
+              </ssv:ParameterSet>
+            </ssd:ParameterValues>
+          </ssd:ParameterBinding>
+        </ssd:ParameterBindings>
+        <ssd:Annotations>
+          <ssc:Annotation type="de.persival.vecosim"><vc:Component><vc:Paths><vc:Path parameter="output_folder"/></vc:Paths></vc:Component></ssc:Annotation>
+        </ssd:Annotations>
+      </ssd:Component>
+      <ssd:Component name="view" type="application/x-vecosim-visualizer" source="urn:de.persival.vecosim:visualizer">
+        <ssd:Connectors>
+          <ssd:Connector name="OSMPIn[1].base.lo" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPIn[1].base.hi" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPIn[1].size" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPIn[2].base.lo" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPIn[2].base.hi" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPIn[2].size" kind="input"><ssc:Integer/></ssd:Connector>
+        </ssd:Connectors>
+        <ssd:ElementGeometry x1="680" y1="-60" x2="900" y2="60"/>
+        <ssd:Annotations>
+          <ssc:Annotation type="de.persival.vecosim"><vc:Component groundTruthInput="OSMPIn[1]"/></ssc:Annotation>
+        </ssd:Annotations>
+      </ssd:Component>
+    </ssd:Elements>
+    <ssd:Connections>
+      <ssd:Connection startElement="source" startConnector="OSMPSensorViewOut.base.lo" endElement="sensor" endConnector="OSMPSensorViewIn.base.lo"/>
+      <ssd:Connection startElement="source" startConnector="OSMPSensorViewOut.base.hi" endElement="sensor" endConnector="OSMPSensorViewIn.base.hi"/>
+      <ssd:Connection startElement="source" startConnector="OSMPSensorViewOut.size" endElement="sensor" endConnector="OSMPSensorViewIn.size"/>
+      <ssd:Connection startElement="sensor" startConnector="OSMPSensorDataOut.base.lo" endElement="trace writer" endConnector="OSMPIn.base.lo"/>
+      <ssd:Connection startElement="sensor" startConnector="OSMPSensorDataOut.base.hi" endElement="trace writer" endConnector="OSMPIn.base.hi"/>
+      <ssd:Connection startElement="sensor" startConnector="OSMPSensorDataOut.size" endElement="trace writer" endConnector="OSMPIn.size"/>
+      <ssd:Connection startElement="source" startConnector="OSMPSensorViewOut.base.lo" endElement="view" endConnector="OSMPIn[1].base.lo"/>
+      <ssd:Connection startElement="source" startConnector="OSMPSensorViewOut.base.hi" endElement="view" endConnector="OSMPIn[1].base.hi"/>
+      <ssd:Connection startElement="source" startConnector="OSMPSensorViewOut.size" endElement="view" endConnector="OSMPIn[1].size"/>
+      <ssd:Connection startElement="sensor" startConnector="OSMPSensorDataOut.base.lo" endElement="view" endConnector="OSMPIn[2].base.lo"/>
+      <ssd:Connection startElement="sensor" startConnector="OSMPSensorDataOut.base.hi" endElement="view" endConnector="OSMPIn[2].base.hi"/>
+      <ssd:Connection startElement="sensor" startConnector="OSMPSensorDataOut.size" endElement="view" endConnector="OSMPIn[2].size"/>
+    </ssd:Connections>
+  </ssd:System>
+  <ssd:DefaultExperiment startTime="0" stopTime="10">
+    <ssd:Annotations>
+      <ssc:Annotation type="de.persival.vecosim"><vc:Experiment endType="first-component"/></ssc:Annotation>
+    </ssd:Annotations>
+  </ssd:DefaultExperiment>
+</ssd:SystemStructureDescription>

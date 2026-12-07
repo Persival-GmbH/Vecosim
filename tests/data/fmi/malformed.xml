@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Persival GmbH -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- A model description that is not well-formed XML: the CoSimulation element is not closed. -->
+<fmiModelDescription fmiVersion="2.0" modelName="Broken" guid="{11111111-2222-3333-4444-555555555555}">
+  <CoSimulation modelIdentifier="Broken">
+  <ModelVariables>
+  </ModelVariables>
+</fmiModelDescription>

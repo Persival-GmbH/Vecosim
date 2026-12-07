@@ -1,0 +1,42 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Settings
+
+menu:File[Settings...] opens the settings window.
+Changes apply at once; close the window with *Close*.
+
+Vecosim keeps its settings between sessions: on Linux in `~/.config/Persival/Vecosim.conf`, on Windows in the registry under `HKEY_CURRENT_USER\Software\Persival\Vecosim`.
+Besides the settings window, Vecosim remembers the options of the Visualization tab's left menu, the pacing you chose last, the TCP connection, and the recently used systems and FMUs.
+
+Vecosim follows the light or dark mode of your desktop.
+
+== Visualization
+
+.The Visualization page of the settings window
+image::settings.png[Settings window with the pages Visualization and Warnings on the left; the Visualization page shows light color, light intensity 5.0, background color, the sky option Clear, anti-aliasing 4x and shadow Low]
+
+Ambient, Direction and View Point Lighting::
+Light Color::: The color of the light.
+Light Intensity::: The strength of the light, 0 to 100.
+Background Color::: The background color of the 3D view.
+
+Sky::
+Sky Options::: *Clear*, *Partially Cloudy* or *Fully Cloudy*. When the ground truth states a cloud cover and *Environmental effects* is on in the left menu, the cloud cover selects the sky instead.
+
+Performance::
+Anti-Aliasing::: *Off*, or *2x*, *4x* and so on up to the maximum of your GPU.
+Shadow::: *Off*, *Low*, *Medium*, *High* or *Ultra*.
+
+== Warnings
+
+Switch the warnings about OpenMATERIAL 3D files on or off, per kind:
+
+OpenMATERIAL 3D files related warnings::
+* *Asset file (.xoma) warnings*: an asset file cannot be opened or parsed, violates the schema of its OpenMATERIAL 3D version, or states a version Vecosim does not know (an Info, since the file is used anyway).
+* *MaterialMapping file (.xomm) warnings*: the same for material mapping files.
+* *Material file (.xomp) warnings*: the same for material files.
+
+3D asset related warnings::
+* *Missing or corrupted OpenMATERIAL 3D material*: in one of the OpenMATERIAL 3D rendering modes, a model part lacks an OpenMATERIAL 3D material (drawn with red and black tiles) or has a corrupted material assignment (drawn with orange and black tiles).
+
+*Enable all* and *Disable all* switch all of them at once.
