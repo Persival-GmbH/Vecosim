@@ -9,6 +9,7 @@
 #include <initializer_list>
 #include <vector>
 
+#include <glm/gtc/constants.hpp>
 #include <gtest/gtest.h>
 
 namespace vecosim::visualization {
@@ -215,7 +216,7 @@ TEST(SprayVehiclesTest, AVehicleWithoutLaneGetsTheLargestWaterFilm) {
 
 TEST(SprayVehiclesTest, TheWheelDataTouchTheRoadAndTurnWithTheVehicle) {
     osi3::GroundTruth ground_truth;
-    osi3::MovingObject* vehicle = AddVehicle(ground_truth, 5, 20.0, M_PI / 2.0);
+    osi3::MovingObject* vehicle = AddVehicle(ground_truth, 5, 20.0, glm::half_pi<double>());
     AddWheel(*vehicle, -1.3, 0.8);
     AddWheel(*vehicle, -1.3, -0.8);
     const std::vector<weather::SprayVehicle> vehicles = SprayVehiclesOf(ground_truth, {});
