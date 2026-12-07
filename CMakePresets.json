@@ -1,0 +1,96 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "debug",
+      "displayName": "Debug with tests",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BUILD_TESTING": "ON"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_TESTING": "OFF"
+      }
+    },
+    {
+      "name": "package",
+      "displayName": "Release for the Linux package (cpack -G DEB)",
+      "inherits": "release",
+      "binaryDir": "${sourceDir}/build-package",
+      "cacheVariables": {
+        "VECOSIM_PACKAGE": "ON",
+        "CMAKE_INSTALL_PREFIX": "/usr",
+        "Protobuf_USE_STATIC_LIBS": "ON"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+    },
+    {
+      "name": "sanitize",
+      "displayName": "Debug with AddressSanitizer and UndefinedBehaviorSanitizer",
+      "inherits": "debug",
+      "binaryDir": "${sourceDir}/build-sanitize",
+      "cacheVariables": {
+        "VECOSIM_SANITIZE": "ON"
+      }
+    },
+    {
+      "name": "vcpkg-windows",
+      "hidden": true,
+      "description": "MSVC with protobuf and GoogleTest from vcpkg (vcpkg.json); needs VCPKG_ROOT and a VS developer environment",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static-md",
+        "VCPKG_HOST_TRIPLET": "x64-windows-static-md"
+      }
+    },
+    {
+      "name": "windows-debug",
+      "displayName": "Debug with tests (Windows, vcpkg)",
+      "inherits": ["debug", "vcpkg-windows"],
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "windows-release",
+      "displayName": "Release (Windows, vcpkg)",
+      "inherits": ["release", "vcpkg-windows"],
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "windows-package",
+      "displayName": "Release for the Windows installer (cpack -G NSIS)",
+      "inherits": ["release", "vcpkg-windows"],
+      "binaryDir": "${sourceDir}/build-package",
+      "cacheVariables": {
+        "VECOSIM_PACKAGE": "ON"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "debug", "configurePreset": "debug" },
+    { "name": "release", "configurePreset": "release" },
+    { "name": "sanitize", "configurePreset": "sanitize" },
+    { "name": "windows-debug", "configurePreset": "windows-debug" },
+    { "name": "windows-release", "configurePreset": "windows-release" },
+    { "name": "package", "configurePreset": "package" },
+    { "name": "windows-package", "configurePreset": "windows-package" }
+  ],
+  "testPresets": [
+    { "name": "debug", "configurePreset": "debug", "output": { "outputOnFailure": true } },
+    { "name": "sanitize", "configurePreset": "sanitize", "output": { "outputOnFailure": true } },
+    { "name": "windows-debug", "configurePreset": "windows-debug", "output": { "outputOnFailure": true } }
+  ],
+  "packagePresets": [
+    { "name": "package", "configurePreset": "package", "generators": ["DEB"] },
+    { "name": "windows-package", "configurePreset": "windows-package", "generators": ["NSIS"] }
+  ]
+}

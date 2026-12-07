@@ -1,0 +1,8 @@
+{
+  "$comment": "Windows build dependencies (presets windows-debug and windows-release). Linux uses system packages.",
+  "name": "vecosim",
+  "dependencies": [
+    "gtest",
+    "protobuf"
+  ]
+}

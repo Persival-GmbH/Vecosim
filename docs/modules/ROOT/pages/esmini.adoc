@@ -1,0 +1,89 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= esmini scenario player
+
+https://github.com/esmini/esmini[esmini^] plays OpenSCENARIO XML scenarios on OpenDRIVE road networks.
+Vecosim ships it as an OSMP FMU, `esmini.fmu`, which outputs the ground truth of the scenario as an OSI SensorView.
+It is the usual source of a Vecosim system: connect its SensorView to sensor models, to the visualizer and to trace writers.
+
+The FMU is in the folder `fmus` of the installation (`/usr/share/vecosim/fmus/esmini.fmu` on Linux, `C:\Program Files\Vecosim\fmus\esmini.fmu` on Windows) and in the library of the Orchestration tab under *Bundled* as *esmini*.
+
+== Ports
+
+[cols="1,1,3"]
+|===
+|Port |Message type |Description
+
+|`OSMPSensorViewOut`
+|SensorView (output)
+|The ground truth of the scenario, with the host vehicle.
+
+|`OSMPTrafficCommandOut`
+|TrafficCommand (output)
+|Actions of the scenario for traffic participants that another FMU controls.
+
+|`OSMPTrafficUpdateIn`
+|TrafficUpdate (input, optional)
+|Updates of traffic participants from another FMU, for closed-loop systems.
+
+|`OSMPTrafficCommandUpdateIn`
+|TrafficCommandUpdate (input, optional)
+|Feedback on the traffic commands, for closed-loop systems.
+|===
+
+The two inputs are optional: when they are not connected, Check Configuration lists them as Infos, not as problems.
+Connecting an output of a later FMU back to esmini closes a feedback loop. In a loop, one FMU has to start a step before the other has finished its step, so Vecosim passes the fed-back message on one step later, which is the usual way to run a closed loop; see xref:running-systems.adoc#how-the-fmus-are-stepped[How the FMUs are stepped].
+
+The FMU also has the Boolean output `valid`, which is not an OSMP port.
+
+== Parameters
+
+[cols="1,1,3"]
+|===
+|Parameter |Type |Description
+
+|`xosc_path`
+|String (path)
+|The OpenSCENARIO file (`.xosc`) to play. Vecosim treats it as a path: it stores it relative to the system file and resolves it before the run. Use *Browse...* in the parameter table to choose it.
+
+|`esmini_args`
+|String
+|Command line arguments for esmini, separated by spaces, for example `--osc scenario.xosc --fixed_timestep 0.05`. Vecosim passes them to esmini unchanged. When they are set, esmini is started with them instead of `xosc_path`, so they have to name the scenario themselves.
+
+|`use_viewer`
+|Boolean
+|Not supported by this build of esmini, which has no viewer; a value of `true` is ignored with a warning.
+|===
+
+If both `xosc_path` and `esmini_args` are empty, esmini has no scenario: Check Configuration reports this as an error, and the system does not run.
+
+In a live run, Vecosim resolves relative model references in esmini's ground truth against the folder of the scenario file; see xref:inputs.adoc#3d-models[3D models].
+
+== Step size and end
+
+The FMU's default step size is 0.1 s; set another one on the node, for example `1/50` as in the example systems.
+
+When the scenario reaches its stop trigger, esmini finishes, and what happens next depends on the system's end type (see xref:running-systems.adoc#end[When a run ends]):
+
+First component finishes (the default)::
+The run ends as soon as esmini finishes, so the run is as long as the scenario.
+
+End time::
+The run continues until the end time of the system.
+esmini is no longer stepped, so the FMUs connected to it keep receiving its last SensorView: the scene no longer moves, while the sensor models keep running on it.
+
+== Messages
+
+esmini's warnings and errors appear in Vecosim's messages with the esmini node as source.
+Its infos appear only with debug logging, for example with `vecosim-cli --verbose`.
+
+Two of esmini's warnings about its build are shown as Infos:
+
+. esmini was built without the PROJ library, so geographic coordinates are not available.
+. esmini did not locate a 3D model of the scenario; it needs none, since Vecosim draws the scene itself.
+
+== Version and license
+
+The FMU is built from the esmini source code at version 3.12.1 with later fixes for its OSMP FMU (development commit `cb19608d`), with OSI 3.8.0.
+esmini is licensed under the Mozilla Public License 2.0.
+menu:Help[About Vecosim] lists esmini and the components compiled into the FMU with their licenses.

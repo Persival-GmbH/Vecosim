@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Persival GmbH -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- An FMI 3.0 model description, which Vecosim recognizes but does not support yet. -->
+<fmiModelDescription fmiVersion="3.0" modelName="Fmi3Sensor" instantiationToken="{0b5ab1b5-6c71-4e2e-9a68-5b5d2f0d7f3a}">
+  <CoSimulation modelIdentifier="Fmi3Sensor"/>
+  <ModelVariables>
+    <Binary name="OSMPSensorViewIn" valueReference="1" causality="input" variability="discrete" mimeType="application/x-open-simulation-interface; type=SensorView; version=3.8.0"/>
+  </ModelVariables>
+</fmiModelDescription>

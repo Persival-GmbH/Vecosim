@@ -1,0 +1,199 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its runs that are still going; runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  QT_VERSION: "6.12.0"
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.preset }})
+    # Qt's prebuilt 6.12 binaries need glibc 2.39 (Ubuntu 24.04). GCC 11 is used to match the Ubuntu 22.04 build
+    # compiler; the 22.04 packaging build with Qt from source is in package.yml.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [debug, sanitize]
+    env:
+      CC: gcc-11
+      CXX: g++-11
+    steps:
+      # The sanitize build tree alone takes about 14 GB (every test executable carries ASan and full debug
+      # information), more than the runner has free next to the checkout and Qt. Remove preinstalled toolchains
+      # that Vecosim does not use.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache/CodeQL /opt/ghc /usr/local/.ghcup \
+            /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /usr/local/share/boost
+          sudo docker image prune --all --force > /dev/null
+          df -h /
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # The test data, example trace, models and bundled lidar are stored with Git LFS.
+      - uses: ./.github/actions/lfs-pull
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            g++-11 ninja-build libgtest-dev libgmock-dev libprotobuf-dev protobuf-compiler \
+            libgl-dev libegl-dev libxkbcommon-dev libxcb-cursor0 xvfb mesa-utils
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          cache: true
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: ctest --preset ${{ matrix.preset }}
+
+  windows:
+    name: Windows (windows-debug)
+    # MSVC with Ninja; Qt from the official binaries (tools/install_qt.ps1), protobuf and GoogleTest from vcpkg (vcpkg.json). The
+    # render smoke test needs xvfb and is skipped; the sanitize preset is Linux-only.
+    runs-on: windows-2022
+    env:
+      VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg-cache,readwrite"
+      VCPKG_ROOT: C:\vcpkg  # the runner image's vcpkg (VCPKG_INSTALLATION_ROOT)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # The test data, example trace, models and bundled lidar are stored with Git LFS.
+      - uses: ./.github/actions/lfs-pull
+
+      - name: Set up MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      # Same installer as for developers; aqtinstall cannot read Qt 6.12's Windows repository layout yet.
+      - name: Restore Qt
+        id: qt-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: qt-windows-${{ env.QT_VERSION }}-${{ hashFiles('tools/install_qt.ps1') }}
+
+      - name: Install Qt
+        shell: pwsh
+        run: |
+          tools/install_qt.ps1 -OutputDir "${{ runner.temp }}/Qt"
+          $qtDir = "${{ runner.temp }}/Qt/${{ env.QT_VERSION }}/msvc2022_64"
+          "QT_DIR=$qtDir" >> $env:GITHUB_ENV
+
+      - name: Save Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: ${{ steps.qt-cache.outputs.cache-primary-key }}
+
+      - name: Restore vcpkg binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-windows-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+          cmake --preset windows-debug
+
+      # Saved right after vcpkg has built the dependencies, so a failing configure, build or test still keeps them.
+      - name: Save vcpkg binary cache
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true' && hashFiles('vcpkg-cache/**') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: vcpkg-cache
+          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+
+      # -k 0 reports all compile errors of a run, not only the first.
+      - name: Build
+        run: cmake --build --preset windows-debug -- -k 0
+
+      - name: Test
+        run: ctest --preset windows-debug
+
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang-format
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-format-18
+          sudo update-alternatives --install /usr/bin/clang-format clang-format /usr/bin/clang-format-18 100
+
+      - name: Check formatting
+        run: tools/check_style.sh --format-only
+
+  tidy:
+    name: clang-tidy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          # Pull requests check only the files their changes can affect, which needs the target branch's history.
+          fetch-depth: 0
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build clang-tidy-18 libgtest-dev libgmock-dev libprotobuf-dev protobuf-compiler \
+            libgl-dev libegl-dev libxkbcommon-dev
+          sudo update-alternatives --install /usr/bin/clang-tidy clang-tidy /usr/bin/clang-tidy-18 100
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          cache: true
+
+      # clang-tidy needs the compile commands and the generated headers, not a build; without the origin
+      # dependencies, Qt's moc runs without compiling the libraries first.
+      - name: Configure
+        run: cmake --preset debug -DCMAKE_AUTOGEN_ORIGIN_DEPENDS=OFF
+
+      - name: Check static analysis (affected files)
+        if: github.event_name == 'pull_request'
+        run: tools/check_style.sh --tidy-only --base "origin/${{ github.base_ref }}" build
+
+      - name: Check static analysis (all files)
+        if: github.event_name != 'pull_request'
+        run: tools/check_style.sh --tidy-only build

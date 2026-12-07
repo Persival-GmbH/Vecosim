@@ -1,0 +1,186 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+
+#include "visualization/object_animation.h"
+
+#include <array>
+#include <cstddef>
+#include <map>
+
+#include <glm/gtc/matrix_transform.hpp>
+
+#include "render/model/coordinate_frames.h"
+
+namespace vecosim::visualization {
+
+namespace {
+
+using BoneType = osi3::MovingObject::PedestrianAttributes::Bone::Type;
+using WheelData = osi3::MovingObject::VehicleAttributes::WheelData;
+
+/// Number of OSI bone types (TYPE_ROOT = 0 to TYPE_FULL_FOOT_R = 19).
+constexpr std::size_t kBoneTypeCount = static_cast<std::size_t>(osi3::MovingObject::PedestrianAttributes::Bone::Type_MAX) + 1;
+
+glm::vec3 ToVec3(const osi3::Vector3d& vector) { return {static_cast<float>(vector.x()), static_cast<float>(vector.y()), static_cast<float>(vector.z())}; }
+
+glm::mat4 OsiRotation(const osi3::Orientation3d& orientation, const bool with_pitch) {
+    const float pitch = with_pitch ? static_cast<float>(orientation.pitch()) : 0.0F;
+    return {render::OsiRotationMatrix(static_cast<float>(orientation.yaw()), pitch, static_cast<float>(orientation.roll()))};
+}
+
+/// A rotation given in OSI axes, as rotation of the model's glTF frame: G^-1 * R * G with G = GltfToOsiMatrix().
+glm::mat4 RotationInGltfFrame(const glm::mat4& osi_rotation) {
+    const glm::mat4 gltf_to_osi = render::GltfToOsiMatrix();
+    return glm::transpose(gltf_to_osi) * osi_rotation * gltf_to_osi;  // G is a rotation: its inverse is its transpose
+}
+
+assets::WheelSlot SlotOf(const WheelData& wheel) {
+    // OSI counts axles from the front and the wheels of an axle from right to left.
+    if (wheel.axle() > 1 || wheel.index() > 1) {
+        return assets::WheelSlot::kNone;
+    }
+    if (wheel.axle() == 0) {
+        return wheel.index() == 0 ? assets::WheelSlot::kFrontRight : assets::WheelSlot::kFrontLeft;
+    }
+    return wheel.index() == 0 ? assets::WheelSlot::kRearRight : assets::WheelSlot::kRearLeft;
+}
+
+const WheelData* FindWheel(const osi3::MovingObject::VehicleAttributes& attributes, const assets::WheelSlot slot) {
+    const WheelData* found = nullptr;
+    for (const auto& wheel : attributes.wheel_data()) {
+        if (SlotOf(wheel) == slot) {
+            found = &wheel;  // the last entry counts
+        }
+    }
+    return found;
+}
+
+std::optional<render::NodeOverride> WheelNodeOverride(const assets::WheelNode& node, const WheelData& wheel, const glm::vec3& model_origin_offset) {
+    switch (node.role) {
+        case assets::WheelNodeRole::kWheel: {
+            if (!wheel.has_position()) {
+                return std::nullopt;
+            }
+            // In the world: T(object position + R * wheel position) * R * G. Relative to the model matrix
+            // T(object position) * R * T(origin offset) * G this is G^-1 * T(wheel position - origin offset) * G.
+            const glm::vec3 offset = render::OsiToGltf(ToVec3(wheel.position()) - model_origin_offset);
+            return render::NodeOverride {node.node, render::NodeOverrideMode::kReplace, glm::translate(glm::mat4(1.0F), offset)};
+        }
+        case assets::WheelNodeRole::kSteering:
+            return render::NodeOverride {node.node, render::NodeOverrideMode::kMultiply, RotationInGltfFrame(OsiRotation(wheel.orientation(), false))};
+        case assets::WheelNodeRole::kSteeringRotating:
+            return render::NodeOverride {node.node, render::NodeOverrideMode::kMultiply, RotationInGltfFrame(OsiRotation(wheel.orientation(), true))};
+        case assets::WheelNodeRole::kNone:
+        default:
+            return std::nullopt;
+    }
+}
+
+}  // namespace
+
+glm::vec3 ModelOriginOffset(const float height, const assets::ModelOrigin origin) {
+    return origin == assets::ModelOrigin::kGroundCenter ? glm::vec3(0.0F, 0.0F, -height * 0.5F) : glm::vec3(0.0F);
+}
+
+std::vector<render::NodeOverride> WheelNodeOverrides(const std::vector<assets::WheelNode>& wheel_nodes, const osi3::MovingObject::VehicleAttributes& attributes,
+                                                     const glm::vec3& model_origin_offset) {
+    std::vector<render::NodeOverride> overrides;
+    if (attributes.wheel_data().empty()) {
+        return overrides;
+    }
+    for (const auto& node : wheel_nodes) {
+        const WheelData* wheel = FindWheel(attributes, node.slot);
+        if (wheel == nullptr) {
+            continue;
+        }
+        if (auto node_override = WheelNodeOverride(node, *wheel, model_origin_offset)) {
+            overrides.push_back(*node_override);
+        }
+    }
+    return overrides;
+}
+
+std::optional<BoneType> BoneTypeOfJoint(const std::string& joint_name) {
+    using Bone = osi3::MovingObject::PedestrianAttributes::Bone;
+    static const std::map<std::string, BoneType> kBoneOfJoint {
+        {"Root", Bone::TYPE_ROOT},
+        {"Hip", Bone::TYPE_HIP},
+        {"Lower_Spine", Bone::TYPE_LOWER_SPINE},
+        {"Upper_Spine", Bone::TYPE_UPPER_SPINE},
+        {"Neck", Bone::TYPE_NECK},
+        {"Head", Bone::TYPE_HEAD},
+        {"Shoulder_Left", Bone::TYPE_SHOULDER_L},
+        {"Shoulder_Right", Bone::TYPE_SHOULDER_R},
+        {"Upper_Arm_Left", Bone::TYPE_UPPER_ARM_L},
+        {"Upper_Arm_Right", Bone::TYPE_UPPER_ARM_R},
+        {"Lower_Arm_Left", Bone::TYPE_LOWER_ARM_L},
+        {"Lower_Arm_Right", Bone::TYPE_LOWER_ARM_R},
+        {"Full_Hand_Left", Bone::TYPE_FULL_HAND_L},
+        {"Full_Hand_Right", Bone::TYPE_FULL_HAND_R},
+        {"Upper_Leg_Left", Bone::TYPE_UPPER_LEG_L},
+        {"Upper_Leg_Right", Bone::TYPE_UPPER_LEG_R},
+        {"Lower_Leg_Left", Bone::TYPE_LOWER_LEG_L},
+        {"Lower_Leg_Right", Bone::TYPE_LOWER_LEG_R},
+        {"Full_Foot_Left", Bone::TYPE_FULL_FOOT_L},
+        {"Full_Foot_Right", Bone::TYPE_FULL_FOOT_R},
+    };
+    const auto found = kBoneOfJoint.find(joint_name);
+    if (found == kBoneOfJoint.end()) {
+        return std::nullopt;
+    }
+    return found->second;
+}
+
+glm::mat4 JointPoseFromBone(const osi3::MovingObject::PedestrianAttributes::Bone& bone) {
+    const glm::mat4 osi_pose = glm::translate(glm::mat4(1.0F), ToVec3(bone.position())) * OsiRotation(bone.orientation(), true);
+    return glm::transpose(render::GltfToOsiMatrix()) * osi_pose;
+}
+
+std::vector<glm::mat4> SkinJointMatrices(const assets::ModelData& model, const osi3::MovingObject::PedestrianAttributes* pedestrian) {
+    std::vector<glm::mat4> matrices;
+    for (std::size_t skin = 0; skin < model.skins.size(); ++skin) {
+        const assets::SkinRig& rig = model.skins[skin];
+        if (skin == 0 && pedestrian != nullptr && !pedestrian->skeleton_bone().empty()) {
+            // The first bone of each type, indexed by type.
+            std::array<const osi3::MovingObject::PedestrianAttributes::Bone*, kBoneTypeCount> bone_of_type {};
+            for (const auto& bone : pedestrian->skeleton_bone()) {
+                const auto type = static_cast<std::size_t>(bone.type());
+                if (type < bone_of_type.size() && bone_of_type.at(type) == nullptr) {
+                    bone_of_type.at(type) = &bone;
+                }
+            }
+            std::vector<std::optional<glm::mat4>> joint_poses(rig.joints.size());
+            for (std::size_t joint = 0; joint < rig.joint_names.size(); ++joint) {
+                const auto bone_type = BoneTypeOfJoint(rig.joint_names[joint]);
+                if (bone_type && bone_of_type.at(static_cast<std::size_t>(*bone_type)) != nullptr) {
+                    joint_poses[joint] = JointPoseFromBone(*bone_of_type.at(static_cast<std::size_t>(*bone_type)));
+                }
+            }
+            const auto posed = assets::PoseJointMatrices(rig, model.gltf, joint_poses);
+            matrices.insert(matrices.end(), posed.begin(), posed.end());
+        } else {
+            matrices.insert(matrices.end(), rig.rest_joint_matrices.begin(), rig.rest_joint_matrices.end());
+        }
+    }
+    return matrices;
+}
+
+std::shared_ptr<const render::ModelPose> ObjectModelPose(const assets::ModelData& model, const osi3::MovingObject* object, const glm::vec3& model_origin_offset) {
+    if (model.skins.empty() && (model.wheel_nodes.empty() || object == nullptr)) {
+        return nullptr;
+    }
+    auto pose = std::make_shared<render::ModelPose>();
+    if (object != nullptr && object->has_vehicle_attributes()) {
+        pose->node_overrides = WheelNodeOverrides(model.wheel_nodes, object->vehicle_attributes(), model_origin_offset);
+    }
+    if (!model.skins.empty()) {
+        const bool has_pedestrian = object != nullptr && object->has_pedestrian_attributes();
+        pose->joint_matrices = SkinJointMatrices(model, has_pedestrian ? &object->pedestrian_attributes() : nullptr);
+    }
+    if (pose->node_overrides.empty() && pose->joint_matrices.empty()) {
+        return nullptr;
+    }
+    return pose;
+}
+
+}  // namespace vecosim::visualization

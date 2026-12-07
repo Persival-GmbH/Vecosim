@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+
+* xref:index.adoc[Introduction]
+
+.Quick start
+* xref:installation.adoc[Installation]
+* xref:first-run.adoc[Your first run]
+
+.User manual
+* xref:orchestration.adoc[Editing a system]
+* xref:running-systems.adoc[Running a system]
+* xref:visualization.adoc[The Visualization tab]
+* xref:inputs.adoc[Traces, TCP and 3D models]
+* xref:headless.adoc[Command line and headless runs]
+* xref:settings.adoc[Settings]
+* xref:errors-and-logs.adoc[Messages, errors and logs]
+
+.Reference
+* xref:keyboard-shortcuts.adoc[Keyboard shortcuts and mouse controls]
+* xref:osi-fields.adoc[OSI fields used by the visualization]
+* xref:ssd-annotations.adoc[System files and the Vecosim annotation]
+* xref:trace-file-names.adoc[Trace file names]
+
+.Bundled components
+* xref:esmini.adoc[esmini scenario player]
+* xref:lidar.adoc[Lidar 32 layer]
+* xref:own-fmus.adoc[Using your own FMUs]
+
+.Developers
+* xref:building.adoc[Building from source]
+* xref:contributing.adoc[Contributing]

@@ -1,0 +1,18 @@
+{
+    "metadata": {
+        "name": "fabric_polyester_-_cover_paint_gray",
+        "description": "Polyester fabric with a paint cover.",
+        "uuid": "83c38a06-fa3a-449b-a69f-b585a6a84442",
+        "materialVersion": "1.0.0",
+        "creationDate": "20250109T150310Z",
+        "openMaterial3dVersion": "1.0.0",
+        "copyrights": ["(C) 2025, Persival GmbH"],
+        "license": "MPL-2.0",
+        "authors": ["Persival GmbH"]
+    },
+    "materialProperties": {
+        "brdfUris": [
+            "./look-up_tables/polymer_lambertian_80_pc_lidar_brdf.xompt"
+        ]
+    }
+}

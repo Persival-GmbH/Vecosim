@@ -1,0 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+
+// Windows resources of the executable: the application icon (first icon of the file, used by Explorer, the taskbar and
+// the shortcuts).
+IDI_APP_ICON ICON "app.ico"

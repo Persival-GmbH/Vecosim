@@ -1,0 +1,131 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Running a system
+
+== Starting a run
+
+Click *Run* in the toolbar of the Orchestration tab, or press kbd:[F5] in either tab.
+`vecosim --run system.ssd` opens and runs a system at once.
+
+Only the saved system file runs, so that a headless run of the file gives the same result.
+A system with unsaved changes asks to be saved first ("Save changes before running?").
+A system with errors does not run; the errors are shown, and *Check Configuration* lists them.
+
+Vecosim then selects the Visualization tab and starts its simulation engine, `vecosim-cli`, in a separate process.
+The engine loads and checks the system and initializes its FMUs.
+Vecosim lets the engine compute the first frame and draws it completely, with all 3D models, textures and the sky ("Preparing the first frame..."); then the simulation runs.
+If you press Pause before that, the run waits for Play ("Ready: press Play to run the simulation").
+If the first frame is not drawn completely within 60 s, for example because a large model takes long to load, the run starts anyway with a warning.
+
+While the system runs, the Orchestration tab cannot be edited.
+
+== Controlling the run
+
+The playback bar below the 3D view controls the run:
+
+[cols="1,1,3"]
+|===
+|Control |Shortcut |In a live run
+
+|Play / Pause
+|kbd:[Space]
+|Runs or pauses the simulation. After the end, Play starts a new run from the start time.
+
+|Next frame
+|kbd:[Right]
+|Runs until the next frame of the ground-truth source, then pauses.
+
+|Stop
+|kbd:[Shift+Space] or kbd:[Shift+F5]
+|Ends the run cleanly; the traces written so far are closed.
+
+|Previous frame
+|kbd:[Left]
+|Not available in a live run.
+
+|Timeline
+|
+|Shows the progress up to the end time.
+
+|Pacing
+|
+|*Real time* runs the simulation at most as fast as real time; *Unlimited* runs it as fast as possible.
+|===
+
+The playback shortcuts work while the 3D view or the playback bar has the keyboard focus.
+The time display shows the simulation time, the end time and the real-time factor.
+
+.The playback bar during a live run
+image::playback-bar-live.png[Playback bar with the buttons Previous frame (disabled), Pause, Next frame and Stop, the timeline, the time display 3.300 s / 10.000 s (1.00x) and the pacing Real time]
+
+=== Pacing
+
+A run starts with the pacing stored in the system (its *Pacing* property).
+For a system without a stored pacing, it starts with the pacing you chose last in the playback bar, else with Real time.
+You can change the pacing during a run.
+Your choice applies to the following runs of systems without a stored pacing, also after a restart of Vecosim.
+
+Headless runs ignore the stored pacing and run as fast as possible unless `--pacing` says otherwise; see xref:headless.adoc[].
+
+The engine never drops a frame for the 3D view: if Vecosim draws slower than the engine computes, the engine waits.
+
+[#end]
+== When a run ends
+
+A run ends when:
+
+* the simulation time reaches the end time (the system's *End time*, empty for no end time),
+* with the end type *First component finishes* (the default), after the step in which the first FMU has finished, for example when esmini's scenario has reached its stop trigger,
+* every FMU has finished, or
+* you press Stop.
+
+With the end type *End time*, an FMU that has finished stops stepping and the others go on until the end time.
+An FMU has finished when its step returns `fmi2Discard` and it reports `fmi2Terminated`.
+
+== How the FMUs are stepped
+
+Each FMU has its own step size (see xref:orchestration.adoc#an-fmu-node[An FMU node]), so FMUs can run at different rates.
+Vecosim computes with exact fractions of seconds, so a step size of `1/30` s does not drift.
+An FMU never steps past the end time.
+
+In each step, the producers run before their consumers, so a sensor model gets the SensorView of the same time.
+An input whose producer has not stepped at that time keeps the last message it got.
+A feedback loop, for example a closed-loop connection back to esmini, is broken by a delay of one step: the consumer gets the output of the producer's previous step.
+Vecosim reports this as an Info.
+
+All FMUs run inside the engine process and exchange their OSI messages by pointer, as OSMP defines.
+Each FMU is always called from the same thread.
+
+[#trace-writer]
+== Recording traces
+
+A trace writer records the OSI stream connected to it: GroundTruth, SensorView, SensorData or any other OSI message type with a trace file abbreviation.
+It writes into its output folder; a headless run with `--output-dir` writes all traces into that folder instead.
+
+* The file name follows the OSI trace file naming convention and starts with the start time of the run, so the traces of earlier runs are kept; see xref:trace-file-names.adoc[].
+* The number of frames is filled into the name when the trace is closed cleanly.
+* A trace that was not closed cleanly, for example because the engine crashed, keeps `incomplete` instead of the number of frames in its name. It stays readable up to its last complete frame.
+* Two trace writers that record the same message type under the same name are an error, since they would write the same file.
+
+After a run, menu:File[Traces of the Last Run] lists the traces it wrote, and *Open Trace* in the status bar opens one of them.
+
+== Several streams
+
+The visualizer has one input per stream.
+Connect, for example, esmini's SensorView and the SensorData of two sensor models to show them together.
+
+* The ground-truth source is the input whose ground truth is the 3D scene: the `groundTruthInput` stored in the system, else the first SensorView input. Change it with *Use as Ground-Truth Source* in the input's context menu or in the visualizer's properties.
+* Every sensor is mounted on the host vehicle of the ground-truth source.
+* With more than one stream, the *Streams* section of the left menu lists them; see xref:visualization.adoc#streams[Streams].
+
+== If the engine crashes or hangs
+
+The engine runs in a process of its own, so an FMU that crashes does not take Vecosim with it.
+The last frame stays visible, and an error names the component that was running and the engine's log file.
+Press Play to start a new run.
+
+Stop ends a run cleanly.
+An engine that does not stop within 5 s, for example because an FMU hangs, is ended and reported.
+Closing the window or opening something else during a run asks whether to stop the simulation; *Yes* ends the running engine without waiting for it.
+
+Each run has a log file of its own next to Vecosim's log; see xref:errors-and-logs.adoc#log-files[Log files].

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Persival GmbH -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Example system: esmini (1/50 s) plays two_vehicles.xosc; the visualizer shows its ground truth, a trace writer
+     records its SensorView. The FMUs are the ones shipped with Vecosim in the folder fmus next to examples
+     (../../../fmus), the scenario is ../../xosc/two_vehicles.xosc; both work in the build tree and in the installed
+     layouts. The run ends with the scenario's StopTrigger after about 8 s (stopTime 10 s is a safety net for
+     headless runs). Traces are written into the folder output next to this file; Help > Open Example System opens a
+     writable copy. -->
+<ssd:SystemStructureDescription version="1.0" name="two_vehicles"
+    xmlns:ssd="http://ssp-standard.org/SSP1/SystemStructureDescription"
+    xmlns:ssc="http://ssp-standard.org/SSP1/SystemStructureCommon"
+    xmlns:ssv="http://ssp-standard.org/SSP1/SystemStructureParameterValues"
+    xmlns:vc="http://persival.de/vecosim/ssd/1">
+  <ssd:System name="two_vehicles" description="Two vehicles on a short road: esmini plays the scenario; the visualizer shows its ground truth and a trace writer records its SensorView.">
+    <ssd:Elements>
+      <ssd:Component name="esmini" source="../../../fmus/esmini.fmu" implementation="CoSimulation">
+        <ssd:Connectors>
+          <ssd:Connector name="OSMPSensorViewOut.base.lo" kind="output"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPSensorViewOut.base.hi" kind="output"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPSensorViewOut.size" kind="output"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPTrafficCommandOut.base.lo" kind="output"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPTrafficCommandOut.base.hi" kind="output"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPTrafficCommandOut.size" kind="output"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPTrafficUpdateIn.base.lo" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPTrafficUpdateIn.base.hi" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPTrafficUpdateIn.size" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPTrafficCommandUpdateIn.base.lo" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPTrafficCommandUpdateIn.base.hi" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPTrafficCommandUpdateIn.size" kind="input"><ssc:Integer/></ssd:Connector>
+        </ssd:Connectors>
+        <ssd:ElementGeometry x1="0" y1="-80" x2="380" y2="80"/>
+        <ssd:ParameterBindings>
+          <ssd:ParameterBinding>
+            <ssd:ParameterValues>
+              <ssv:ParameterSet version="1.0" name="parameters">
+                <ssv:Parameters>
+                  <ssv:Parameter name="xosc_path"><ssv:String value="../../xosc/two_vehicles.xosc"/></ssv:Parameter>
+                </ssv:Parameters>
+              </ssv:ParameterSet>
+            </ssd:ParameterValues>
+          </ssd:ParameterBinding>
+        </ssd:ParameterBindings>
+        <ssd:Annotations>
+          <ssc:Annotation type="de.persival.vecosim"><vc:Component stepSize="1/50"><vc:Paths><vc:Path parameter="xosc_path"/></vc:Paths></vc:Component></ssc:Annotation>
+        </ssd:Annotations>
+      </ssd:Component>
+      <ssd:Component name="trace writer" type="application/x-vecosim-trace-writer" source="urn:de.persival.vecosim:trace-writer">
+        <ssd:Connectors>
+          <ssd:Connector name="OSMPIn.base.lo" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPIn.base.hi" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPIn.size" kind="input"><ssc:Integer/></ssd:Connector>
+        </ssd:Connectors>
+        <ssd:ElementGeometry x1="480" y1="-260" x2="740" y2="-160"/>
+        <ssd:ParameterBindings>
+          <ssd:ParameterBinding>
+            <ssd:ParameterValues>
+              <ssv:ParameterSet version="1.0" name="parameters">
+                <ssv:Parameters>
+                  <ssv:Parameter name="output_folder"><ssv:String value="output"/></ssv:Parameter>
+                </ssv:Parameters>
+              </ssv:ParameterSet>
+            </ssd:ParameterValues>
+          </ssd:ParameterBinding>
+        </ssd:ParameterBindings>
+        <ssd:Annotations>
+          <ssc:Annotation type="de.persival.vecosim"><vc:Component><vc:Paths><vc:Path parameter="output_folder"/></vc:Paths></vc:Component></ssc:Annotation>
+        </ssd:Annotations>
+      </ssd:Component>
+      <ssd:Component name="view" type="application/x-vecosim-visualizer" source="urn:de.persival.vecosim:visualizer">
+        <ssd:Connectors>
+          <ssd:Connector name="OSMPIn[1].base.lo" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPIn[1].base.hi" kind="input"><ssc:Integer/></ssd:Connector>
+          <ssd:Connector name="OSMPIn[1].size" kind="input"><ssc:Integer/></ssd:Connector>
+        </ssd:Connectors>
+        <ssd:ElementGeometry x1="480" y1="120" x2="740" y2="240"/>
+        <ssd:Annotations>
+          <ssc:Annotation type="de.persival.vecosim"><vc:Component groundTruthInput="OSMPIn[1]"/></ssc:Annotation>
+        </ssd:Annotations>
+      </ssd:Component>
+    </ssd:Elements>
+    <ssd:Connections>
+      <ssd:Connection startElement="esmini" startConnector="OSMPSensorViewOut.base.lo" endElement="view" endConnector="OSMPIn[1].base.lo"/>
+      <ssd:Connection startElement="esmini" startConnector="OSMPSensorViewOut.base.hi" endElement="view" endConnector="OSMPIn[1].base.hi"/>
+      <ssd:Connection startElement="esmini" startConnector="OSMPSensorViewOut.size" endElement="view" endConnector="OSMPIn[1].size"/>
+      <ssd:Connection startElement="esmini" startConnector="OSMPSensorViewOut.base.lo" endElement="trace writer" endConnector="OSMPIn.base.lo"/>
+      <ssd:Connection startElement="esmini" startConnector="OSMPSensorViewOut.base.hi" endElement="trace writer" endConnector="OSMPIn.base.hi"/>
+      <ssd:Connection startElement="esmini" startConnector="OSMPSensorViewOut.size" endElement="trace writer" endConnector="OSMPIn.size"/>
+    </ssd:Connections>
+  </ssd:System>
+  <ssd:DefaultExperiment startTime="0" stopTime="10">
+    <ssd:Annotations>
+      <ssc:Annotation type="de.persival.vecosim"><vc:Experiment endType="first-component"/></ssc:Annotation>
+    </ssd:Annotations>
+  </ssd:DefaultExperiment>
+</ssd:SystemStructureDescription>

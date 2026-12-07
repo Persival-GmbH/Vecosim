@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+
+#ifndef VECOSIM_VERSION_H_
+#define VECOSIM_VERSION_H_
+
+namespace vecosim {
+
+/// Vecosim version, configured by CMake from the project version.
+constexpr const char* kVersion = "@PROJECT_VERSION@";
+
+/// Qt version Vecosim was built against.
+constexpr const char* kQtBuildVersion = "@Qt6_VERSION@";
+
+/// Protocol Buffers version Vecosim was built against.
+constexpr const char* kProtobufVersion = "@Protobuf_VERSION@";
+
+}  // namespace vecosim
+
+#endif  // VECOSIM_VERSION_H_

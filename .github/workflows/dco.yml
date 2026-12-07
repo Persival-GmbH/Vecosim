@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+
+# Every commit of a pull request needs a Developer Certificate of Origin sign-off by its author (CONTRIBUTING.md).
+name: DCO
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sign-off:
+    name: DCO sign-off
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The pull request's commits are those of its head that the target branch does not have.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Check the sign-offs
+        run: tools/check_dco.sh "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"

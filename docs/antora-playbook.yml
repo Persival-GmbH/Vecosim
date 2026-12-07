@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+
+# Builds the Vecosim documentation website from this repository's working tree, from the repository root:
+#   npx antora@3 docs/antora-playbook.yml
+# The site is written to docs/build/site (git-ignored). .github/workflows/docs.yml builds and publishes it.
+site:
+  title: Vecosim
+  url: https://persival-gmbh.github.io/Vecosim
+  start_page: vecosim::index.adoc
+content:
+  sources:
+    - url: ./..
+      start_path: docs
+      branches: HEAD
+      # The pages are edited on GitHub, also when the site is built from a local checkout.
+      edit_url: 'https://github.com/Persival-GmbH/Vecosim/edit/main/{path}'
+ui:
+  bundle:
+    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
+    snapshot: true
+  # Vecosim's own header instead of the default UI's placeholder navigation.
+  supplemental_files: ./supplemental-ui
+output:
+  dir: ./build/site

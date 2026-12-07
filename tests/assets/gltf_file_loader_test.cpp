@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+
+#include "assets/gltf_file_loader.h"
+
+#include <gtest/gtest.h>
+
+#include "asset_test_files.h"
+#include "assets/gltf_bounds.h"
+#include "support/temp_directory.h"
+
+namespace vecosim::assets {
+namespace {
+
+class GltfFileLoaderTest : public ::testing::Test {
+   protected:
+    test::TempDirectory directory_;
+};
+
+TEST_F(GltfFileLoaderTest, LoadsGltfWithEmbeddedBuffer) {
+    const auto result = LoadGltfFile(test::WriteTriangleGltf(directory_.Path() / "triangle.gltf"));
+
+    ASSERT_TRUE(result.model.has_value()) << result.error;
+    EXPECT_TRUE(result.error.empty());
+    ASSERT_EQ(result.model->meshes.size(), 1U);
+    const auto bounds = ComputeSceneBounds(*result.model);
+    ASSERT_TRUE(bounds.has_value());
+    EXPECT_EQ(bounds->max, glm::vec3(1.0F, 2.0F, 0.0F));
+}
+
+TEST_F(GltfFileLoaderTest, LoadsGlb) {
+    const auto result = LoadGltfFile(test::WriteTriangleGlb(directory_.Path() / "triangle.glb"));
+
+    ASSERT_TRUE(result.model.has_value()) << result.error;
+    ASSERT_EQ(result.model->buffers.size(), 1U);
+    EXPECT_EQ(result.model->buffers[0].data.size(), 36U);
+}
+
+TEST_F(GltfFileLoaderTest, ExtensionIsCaseInsensitive) {
+    const auto result = LoadGltfFile(test::WriteTriangleGlb(directory_.Path() / "triangle.GLB"));
+
+    EXPECT_TRUE(result.model.has_value()) << result.error;
+}
+
+TEST_F(GltfFileLoaderTest, DecodesImagesToRgba) {
+    const auto result = LoadGltfFile(test::WriteTriangleGltf(directory_.Path() / "textured.gltf", true));
+
+    ASSERT_TRUE(result.model.has_value()) << result.error;
+    ASSERT_EQ(result.model->images.size(), 1U);
+    const auto& image = result.model->images[0];
+    EXPECT_EQ(image.width, 1);
+    EXPECT_EQ(image.height, 1);
+    EXPECT_EQ(image.component, 4);
+    EXPECT_EQ(image.bits, 8);
+    EXPECT_EQ(image.image.size(), 4U);
+}
+
+TEST_F(GltfFileLoaderTest, LoadsExternalBufferRelativeToTheFile) {
+    const auto bytes = test::TrianglePositionBytes();
+    test::WriteTextFile(directory_.Path() / "models" / "triangle.bin", std::string(bytes.begin(), bytes.end()));
+    auto gltf = test::TriangleGltfJson(false, false);
+    gltf["buffers"][0]["uri"] = "triangle.bin";
+    const auto path = test::WriteTextFile(directory_.Path() / "models" / "triangle.gltf", gltf.dump());
+
+    const auto result = LoadGltfFile(path);
+
+    ASSERT_TRUE(result.model.has_value()) << result.error;
+    EXPECT_EQ(result.model->buffers[0].data.size(), bytes.size());
+}
+
+TEST_F(GltfFileLoaderTest, MissingFileFails) {
+    const auto result = LoadGltfFile(directory_.Path() / "missing.gltf");
+
+    EXPECT_FALSE(result.model.has_value());
+    EXPECT_FALSE(result.error.empty());
+}
+
+TEST_F(GltfFileLoaderTest, InvalidFileFails) {
+    const auto result = LoadGltfFile(test::WriteTextFile(directory_.Path() / "broken.gltf", "{ this is not json"));
+
+    EXPECT_FALSE(result.model.has_value());
+    EXPECT_FALSE(result.error.empty());
+}
+
+TEST_F(GltfFileLoaderTest, MissingExternalBufferFails) {
+    auto gltf = test::TriangleGltfJson(false, false);
+    gltf["buffers"][0]["uri"] = "missing.bin";
+
+    const auto result = LoadGltfFile(test::WriteTextFile(directory_.Path() / "triangle.gltf", gltf.dump()));
+
+    EXPECT_FALSE(result.model.has_value());
+    EXPECT_FALSE(result.error.empty());
+}
+
+TEST_F(GltfFileLoaderTest, UnsupportedExtensionFails) {
+    const auto result = LoadGltfFile(test::WriteTriangleGltf(directory_.Path() / "triangle.obj"));
+
+    EXPECT_FALSE(result.model.has_value());
+    EXPECT_NE(result.error.find(".obj"), std::string::npos);
+}
+
+}  // namespace
+}  // namespace vecosim::assets

@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+[Desktop Entry]
+Type=Application
+Name=Vecosim
+GenericName=OSI Sensor Simulation Viewer
+Comment=Co-simulation and visualization of OSI sensor models
+Exec=vecosim %f
+Icon=de.persival.Vecosim
+Terminal=false
+Categories=Science;Engineering;
+Keywords=OSI;sensor;simulation;trace;lidar;radar;
+MimeType=application/x-osi-trace;

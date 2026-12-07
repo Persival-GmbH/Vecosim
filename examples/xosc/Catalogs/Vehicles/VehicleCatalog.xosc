@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Persival GmbH -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- The vehicles of the example scenario ../../two_vehicles.xosc; model3d is relative to the scenario's folder. -->
+<OpenSCENARIO>
+    <FileHeader revMajor="1"
+                revMinor="1"
+                date="2023-03-30T10:00:00"
+                description="Vehicle catalog"
+                author="Persival GmbH"/>
+
+    <!-- Cars -->
+
+    <Catalog name="VehicleCatalog">
+    
+        <Vehicle name="vehicle_example" vehicleCategory="car" model3d="../models/vehicles/vehicle_example/vehicle_example.xoma">
+            <ParameterDeclarations>
+                <ParameterDeclaration name="EgoModelId" parameterType="integer" value="0"/>
+                <ParameterDeclaration name="TrailerRef" parameterType="string" value=""/>
+            </ParameterDeclarations>
+            <BoundingBox>
+                <Center x="1.146" y="0.0" z="0.647"/>
+                <Dimensions width="1.617616" length="3.85456" height="1.29637"/>
+            </BoundingBox>
+            <Performance maxSpeed="${250/3.6}" maxDeceleration="10" maxAcceleration="5"/>
+            <Axles>
+                <FrontAxle maxSteering="0.523598775598" wheelDiameter="0.66" trackWidth="1.4" positionX="2.4" positionZ="0.33"/>
+                <RearAxle maxSteering="0.523598775598" wheelDiameter="0.66" trackWidth="1.4" positionX="0" positionZ="0.33"/>
+            </Axles>
+            <Properties>
+                <Property name="model_id" value="2"/>
+                <!-- Scale modes: None, BBToModel, ModelToBB -->
+                <Property name="scaleMode" value="ModelToBB"/>
+            </Properties>
+        </Vehicle>
+
+       <Vehicle name="truck_example" vehicleCategory="truck" model3d="../models/vehicles/truck_example/truck_example.xoma">
+            <BoundingBox>
+                <!--Center x="2.134" y="0.0" z="2.236"/-->
+                <Center x="2.134" y="0.0" z="1.8"/>
+                <Dimensions width="2.87574" length="8.43928" height="3.38258"/>
+            </BoundingBox>
+            <Performance maxSpeed="69" maxDeceleration="10" maxAcceleration="5"/>
+            <Axles>
+                <FrontAxle maxSteering="0.523598775598" wheelDiameter="1.090" trackWidth="1.984" positionX="4.9" positionZ="0.545"/>
+                <RearAxle maxSteering="0.0" wheelDiameter="1.090" trackWidth="1.984" positionX="0" positionZ="0.545"/>
+            </Axles>
+            <Properties>
+                <Property name="model_id" value="3"/>
+                <!-- Scale modes: None, BBToModel, ModelToBB -->
+                <Property name="scaleMode" value="ModelToBB"/>
+            </Properties>
+        </Vehicle>
+
+    </Catalog>
+
+</OpenSCENARIO>

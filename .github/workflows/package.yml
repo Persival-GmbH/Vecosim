@@ -1,0 +1,313 @@
+# SPDX-FileCopyrightText: 2026 Persival GmbH
+# SPDX-License-Identifier: MPL-2.0
+
+# Installer packages with packaging tests: the Debian package for Ubuntu 24.04 and the Windows installer. They are
+# built for version tags, which also create a draft GitHub release with both, on demand, and for pull requests that
+# change the packaging, the build setup, the dependencies or the license notices, so other pull requests cost no extra
+# CI minutes.
+name: Packages
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/package.yml"
+      - ".github/actions/**"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
+      - "cmake/**"
+      - "packaging/**"
+      - "licenses/**"
+      - "src/CMakeLists.txt"
+      - "src/about/**"
+      - "lib/**"
+      - "vcpkg.json"
+      - "vcpkg-configuration.json"
+      - "tools/install_qt.*"
+      - "tools/test_deb_package.sh"
+      - "tools/check_deb_contents.sh"
+      - "bundled/**"
+      - "examples/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  QT_VERSION: "6.12.0"
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # A version tag must match the project version, which names the packages.
+      - name: Read the project version
+        id: version
+        run: |
+          version="$(sed -n 's/^project(Vecosim VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          echo "Project version: ${version}"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" != "v${version}" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match the project version ${version}"
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+  linux:
+    name: Linux package (Ubuntu 24.04)
+    needs: version
+    # Qt's prebuilt 6.12 binaries need glibc 2.39, so this package is for Ubuntu 24.04; the package for all supported
+    # Ubuntu versions needs Qt built from source on 22.04. GCC 11 as in ci.yml.
+    runs-on: ubuntu-24.04
+    env:
+      CC: gcc-11
+      CXX: g++-11
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # The test data, example trace, models and bundled lidar are stored with Git LFS.
+      - uses: ./.github/actions/lfs-pull
+
+      # The runtime libraries of the Qt plugins have to be present for dpkg-shlibdeps, which derives the Depends.
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            g++-11 ninja-build libprotobuf-dev protobuf-compiler libgl-dev libegl-dev libxkbcommon-dev \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xkb1 \
+            libxkbcommon-x11-0 libwayland-cursor0 libwayland-egl1 libgtk-3-0t64
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          cache: true
+
+      - name: Configure
+        run: cmake --preset package
+
+      - name: Build
+        run: cmake --build --preset package
+
+      - name: Package
+        run: cpack --preset package
+
+      - name: Show the package
+        run: |
+          dpkg-deb --info build-package/vecosim_*.deb
+          dpkg-deb --contents build-package/vecosim_*.deb | grep -v -E "share/vecosim/(assets|examples)/"
+
+      - name: Check the package contents
+        run: tools/check_deb_contents.sh build-package/vecosim_${{ needs.version.outputs.version }}_amd64.deb
+
+      - name: Test the package in a clean Ubuntu 24.04
+        run: >-
+          docker run --rm -v "${PWD}:/work:ro" ubuntu:24.04 /work/tools/test_deb_package.sh
+          /work/build-package/vecosim_${{ needs.version.outputs.version }}_amd64.deb ${{ needs.version.outputs.version }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vecosim-linux-deb
+          path: |
+            build-package/vecosim_*.deb
+            build-package/vecosim_*.deb.sha256
+          if-no-files-found: error
+
+  windows:
+    name: Windows installer
+    needs: version
+    runs-on: windows-2022
+    env:
+      VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg-cache,readwrite"
+      VCPKG_ROOT: C:\vcpkg  # the runner image's vcpkg (VCPKG_INSTALLATION_ROOT)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # The test data, example trace, models and bundled lidar are stored with Git LFS.
+      - uses: ./.github/actions/lfs-pull
+
+      - name: Set up MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      # Qt and vcpkg caches as in ci.yml.
+      - name: Restore Qt
+        id: qt-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: qt-windows-${{ env.QT_VERSION }}-${{ hashFiles('tools/install_qt.ps1') }}
+
+      - name: Install Qt
+        shell: pwsh
+        run: |
+          tools/install_qt.ps1 -OutputDir "${{ runner.temp }}/Qt"
+          $qtDir = "${{ runner.temp }}/Qt/${{ env.QT_VERSION }}/msvc2022_64"
+          "QT_DIR=$qtDir" >> $env:GITHUB_ENV
+
+      - name: Save Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: ${{ steps.qt-cache.outputs.cache-primary-key }}
+
+      - name: Restore vcpkg binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-windows-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+
+      # NSIS with its large strings build (NSIS_MAX_STRLEN 8192), since a standard build cannot add vecosim-cli to a
+      # PATH of more than 1024 characters; configuring checks it (cmake/VecosimPackaging.cmake). The portable NSIS and
+      # the large strings files, pinned by SHA-256, go first on the PATH; the runner's preinstalled NSIS is a standard
+      # build.
+      - name: Install NSIS with large strings
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $base = "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.12"
+          $files = @{ "nsis-3.12.zip" = "56581f90db321581c5381193d796fffcf2d24b2f8fed2160a6c6a3baa67f2c4f";
+                      "nsis-3.12-strlen_8192.zip" = "44ebb4bfd5b763e295855718dbcf374fc396d03870ea038a0844abcbe1ff0c3a" }
+          foreach ($name in $files.Keys) {
+            Invoke-WebRequest "$base/$name" -OutFile "$env:RUNNER_TEMP\$name" -UserAgent "curl"
+            $hash = (Get-FileHash "$env:RUNNER_TEMP\$name" -Algorithm SHA256).Hash.ToLower()
+            if ($hash -ne $files[$name]) { throw "$name has the SHA-256 $hash, expected $($files[$name])" }
+          }
+          Expand-Archive "$env:RUNNER_TEMP\nsis-3.12.zip" -DestinationPath "$env:RUNNER_TEMP\nsis"
+          Expand-Archive "$env:RUNNER_TEMP\nsis-3.12-strlen_8192.zip" -DestinationPath "$env:RUNNER_TEMP\nsis\nsis-3.12" -Force
+          "$env:RUNNER_TEMP\nsis\nsis-3.12" >> $env:GITHUB_PATH
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+          cmake --preset windows-package
+
+      - name: Save vcpkg binary cache
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true' && hashFiles('vcpkg-cache/**') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: vcpkg-cache
+          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+
+      - name: Build
+        run: cmake --build --preset windows-package
+
+      - name: Package
+        run: cpack --preset windows-package
+
+      # Silent install, version check and uninstall. The runner has no OpenGL 4.5 driver, so no trace is
+      # rendered here; Windows 10 and 11 are checked manually before each release.
+      - name: Test the installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = Get-Item "build-package/vecosim-${{ needs.version.outputs.version }}-win64.exe"
+          $installDir = "$env:ProgramFiles\Vecosim"
+          $process = Start-Process -FilePath $installer.FullName -ArgumentList "/S" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Installer failed with exit code $($process.ExitCode)" }
+          foreach ($file in @("vecosim.exe", "Qt6Core.dll", "platforms\qwindows.dll", "msvcp140.dll", "assets\sky",
+                              "examples\trace_files\20250501T084511Z_sd_370_2112_84_example.osi",
+                              "fmus\esmini.fmu", "examples\systems\two_vehicles\two_vehicles.ssd", "examples\xosc\two_vehicles.xosc",
+                              "LICENSE", "THIRD-PARTY-NOTICES.txt", "QT-THIRD-PARTY-NOTICES.txt", "licenses\qt-LGPL-3.0-only.txt")) {
+            if (-not (Test-Path "$installDir\$file")) { throw "Missing after installation: $file" }
+          }
+          if (Test-Path "$installDir\opengl32sw.dll") { throw "opengl32sw.dll must not be shipped" }
+          # Only LGPL Qt modules may be shipped (CLAUDE.md).
+          $forbidden = Get-ChildItem $installDir -Recurse -Name | Where-Object { $_ -match "Quick|Qml|Charts|DataVisualization|WaylandCompositor" }
+          if ($forbidden) { throw "Unexpected Qt modules: $forbidden" }
+          $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Vecosim\Vecosim.lnk")
+          if (-not (Test-Path $shortcut.TargetPath)) { throw "The Start menu shortcut points to a missing file: $($shortcut.TargetPath)" }
+          Get-ChildItem $installDir -Name -Exclude assets, examples, licenses
+
+          # The silent install puts vecosim-cli on the current user's PATH, also with the runner's PATH of more than 1024
+          # characters, which an installer built with a standard NSIS build leaves alone (cmake/VecosimPackaging.cmake).
+          Write-Output "PATH of this process: $($env:Path.Length) characters"
+          $userPath = (Get-Item "HKCU:\Environment").GetValue("Path", "", "DoNotExpandEnvironmentNames")
+          if (($userPath -split ";") -notcontains "$installDir\bin") { throw "The user's PATH does not contain $installDir\bin: $userPath" }
+
+          # Without a console, Qt would show the version in a message box.
+          $env:QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES = "1"
+          $process = Start-Process -FilePath "$installDir\vecosim.exe" -ArgumentList "--version" -Wait -PassThru -NoNewWindow -RedirectStandardOutput version.txt
+          $version = Get-Content version.txt -Raw
+          Write-Output $version
+          if ($process.ExitCode -ne 0 -or $version -notmatch [regex]::Escape("${{ needs.version.outputs.version }}")) { throw "vecosim.exe --version failed" }
+
+          # .osi: offered under "Open with", but no default application is set.
+          $classes = "Registry::HKEY_LOCAL_MACHINE\Software\Classes"
+          if ($null -eq (Get-Item "$classes\.osi\OpenWithProgids").GetValue("Persival.Vecosim.osi")) { throw "Missing OpenWithProgids entry" }
+          if ($null -ne (Get-Item "$classes\.osi").GetValue("")) { throw "The installer must not set the default application of .osi" }
+          if (-not (Test-Path "$classes\Applications\vecosim.exe\SupportedTypes")) { throw "Missing SupportedTypes" }
+
+          # _? makes the uninstaller run in place and wait.
+          $process = Start-Process -FilePath "$installDir\Uninstall.exe" -ArgumentList "/S", "_?=$installDir" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($process.ExitCode)" }
+          if (Test-Path "$installDir\vecosim.exe") { throw "vecosim.exe is still installed" }
+          if (Test-Path "$classes\Persival.Vecosim.osi") { throw "The ProgID is still registered" }
+          $userPath = (Get-Item "HKCU:\Environment").GetValue("Path", "", "DoNotExpandEnvironmentNames")
+          if (($userPath -split ";") -contains "$installDir\bin") { throw "The user's PATH still contains $installDir\bin" }
+          Write-Output "Installer test passed."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vecosim-windows-installer
+          path: |
+            build-package/vecosim-*-win64.exe
+            build-package/vecosim-*-win64.exe.sha256
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: [version, linux, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+
+      # The Qt source offer belongs to every release. --generate-notes appends GitHub's list of the pull requests merged
+      # since the previous release, which is the record of the changes.
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          qt_minor="${QT_VERSION%.*}"
+          cat > release_notes.md <<EOF
+          Vecosim ${VERSION}
+
+          Packages:
+          - \`vecosim_${VERSION}_amd64.deb\`: Ubuntu 24.04 (64-bit). Install it with \`sudo apt install ./vecosim_${VERSION}_amd64.deb\`.
+          - \`vecosim-${VERSION}-win64.exe\`: Windows 10 (version 1903 or later) and 11 (64-bit). The installer is not signed: if
+            Windows SmartScreen shows "Windows protected your PC", choose "More info" and then "Run anyway".
+
+          The bundled lidar model needs an NVIDIA RTX GPU.
+          The \`.sha256\` files contain the checksums of the packages. The changes of this release are the pull requests below.
+
+          Third-party software: both packages include Qt ${QT_VERSION}, used under the GNU Lesser General Public License v3
+          and linked dynamically. The complete source code of Qt ${QT_VERSION} is available at
+          https://download.qt.io/archive/qt/${qt_minor}/${QT_VERSION}/single/. All third-party components and their
+          licenses are listed in Help > About Vecosim and in THIRD-PARTY-NOTICES.txt of the installation.
+          EOF
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft --verify-tag \
+            --title "Vecosim ${VERSION}" --notes-file release_notes.md --generate-notes packages/*

@@ -1,0 +1,7 @@
+/* SPDX-FileCopyrightText: 2026 Persival GmbH */
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Version script of the esmini FMU (Linux): exports only the FMI 2.0 functions. */
+{
+    global: fmi2*;
+    local: *;
+};

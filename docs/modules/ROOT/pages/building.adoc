@@ -1,0 +1,109 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Building from source
+
+This page builds Vecosim on Ubuntu 24.04.
+For Windows 10 and 11 with Visual Studio, see {repo-url}/blob/main/README.md#building-on-windows[Building on Windows^] in the README.
+Vecosim is written in C++17 with Qt 6 Widgets and built with CMake.
+
+== Requirements
+
+CMake 3.22 or newer, Ninja, GCC 11 or newer, Git LFS, protobuf (headers, library and `protoc`), GoogleTest and the OpenGL development headers:
+
+[source,bash]
+----
+sudo apt install cmake ninja-build g++ git-lfs libprotobuf-dev protobuf-compiler libgtest-dev libgmock-dev libgl-dev libegl-dev libxkbcommon-dev
+----
+
+Install Qt with the script in the repository.
+It uses https://github.com/miurahr/aqtinstall[aqtinstall^] to download the official open-source binaries, so you need no Qt account:
+
+[source,bash]
+----
+tools/install_qt.sh
+----
+
+The default location is `~/Qt`; CMake also finds Qt in `/opt/Qt`.
+For other locations, set `QT_DIR` to the Qt directory, for example `~/Qt/6.12.0/gcc_64`.
+
+== Clone, build and test
+
+The third-party libraries are Git submodules, and binary files such as traces, models and the lidar FMU are stored with Git LFS.
+Clone with submodules, then configure, build and test with the CMake presets:
+
+[source,bash]
+----
+git clone --recurse-submodules https://github.com/Persival-GmbH/Vecosim.git
+cd Vecosim
+git lfs pull
+cmake --preset debug
+cmake --build --preset debug
+ctest --preset debug
+----
+
+Other presets are `release`, and `sanitize` for a build with AddressSanitizer and UndefinedBehaviorSanitizer.
+
+=== The bundled FMUs
+
+The build also builds the esmini OSMP FMU from source (the submodule `lib/esmini`) into `build/fmus/esmini.fmu`, where the library of the Orchestration tab finds it.
+For that, the first configure run in a build folder downloads esmini's prebuilt OSI package (OSI 3.8.0 with protobuf, about 57 MB) and checks it against its SHA-256; nothing else is downloaded.
+
+* Offline, download `osi-linux.tar.xz` of the release https://github.com/esmini/esmini-dependencies/releases/tag/osi-v3.8.0_1[osi-v3.8.0_1^] elsewhere and pass it with `-DVECOSIM_ESMINI_OSI_PACKAGE=<file>`.
+* `-DVECOSIM_BUILD_ESMINI=OFF` builds without the esmini FMU and skips its tests.
+
+The lidar model (`bundled/lidar_32layer`, stored with Git LFS) is copied unchanged into `build/fmus/lidar_32layer.fmu`, with its license next to it.
+If it is only a small pointer file, run `git lfs pull`; until then, the build skips it with a warning.
+
+== Run
+
+[source,bash]
+----
+build/src/vecosim examples/trace_files/20250501T084511Z_sd_370_2112_84_example.osi
+----
+
+The build copies the example systems next to the bundled FMUs into `build/examples`, so they run from the build folder:
+
+[source,bash]
+----
+build/src/vecosim --run build/examples/systems/two_vehicles/two_vehicles.ssd
+build/src/cli/vecosim-cli run build/examples/systems/two_vehicles/two_vehicles.ssd --output-dir /tmp/two_vehicles
+----
+
+The GUI finds its engine, `vecosim-cli`, in the build folder.
+To use another engine, set the environment variable `VECOSIM_ENGINE` to its path.
+
+== Debian package
+
+The package has its own preset.
+Besides the requirements above, you need the static protobuf library (`libprotobuf.a`) and `dpkg-dev`:
+
+[source,bash]
+----
+sudo apt install dpkg-dev
+cmake --preset package
+cmake --build --preset package
+cpack --preset package
+----
+
+The package is `build-package/vecosim_<version>_amd64.deb`.
+Build it on Ubuntu 24.04.
+`tools/check_deb_contents.sh` checks its contents, and `tools/test_deb_package.sh` tests it in a clean container:
+
+[source,bash]
+----
+tools/check_deb_contents.sh build-package/vecosim_<version>_amd64.deb
+docker run --rm -v "$PWD:/work" ubuntu:24.04 /work/tools/test_deb_package.sh /work/build-package/vecosim_<version>_amd64.deb
+----
+
+== This documentation
+
+The documentation is an https://antora.org[Antora^] site in the folder `docs` of the repository: the pages are AsciiDoc files in `docs/modules/ROOT/pages`, and the navigation is `docs/modules/ROOT/nav.adoc`.
+With Node.js 20, build it from the repository root:
+
+[source,bash]
+----
+npx antora@3 docs/antora-playbook.yml
+----
+
+The site is written to `docs/build/site`.
+The workflow `.github/workflows/docs.yml` builds it for pull requests that change the documentation, and builds and publishes it to GitHub Pages for every release tag.

@@ -1,0 +1,108 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Installation
+
+Vecosim supports Ubuntu 24.04, and Windows 10 (version 1903 or later) and 11, each 64-bit on x86-64.
+Download the package for your system from the {repo-url}/releases[releases of the Vecosim repository^].
+
+== Ubuntu 24.04
+
+=== Install the Debian package
+
+. Download `vecosim_<version>_amd64.deb` from the releases.
+. Install it with apt, which also installs the system packages it depends on:
++
+[source,bash]
+----
+sudo apt install ./vecosim_<version>_amd64.deb
+----
+
+You do not need to install Qt or any other dependency yourself.
+
+To remove Vecosim again, run `sudo apt remove vecosim`.
+
+=== What the package installs
+
+[cols="1,2"]
+|===
+|Path |Content
+
+|`/usr/bin/vecosim`
+|The Vecosim application with its graphical user interface.
+
+|`/usr/bin/vecosim-cli`
+|The command line runner for headless runs, see xref:headless.adoc[]. The application also uses it as its simulation engine.
+
+|`/usr/share/vecosim/fmus`
+|The FMUs shipped with Vecosim: `esmini.fmu` (xref:esmini.adoc[esmini scenario player]), and `lidar_32layer.fmu` (xref:lidar.adoc[Lidar 32 layer]) with its license `lidar_32layer_LICENSE.md` next to it.
+
+|`/usr/share/vecosim/examples`
+|The example trace, the example systems, their scenario, road network and 3D models, see xref:first-run.adoc[].
+
+|`/usr/share/doc/vecosim`
+|Vecosim's license, `THIRD-PARTY-NOTICES.txt` with the license texts of all third-party components, and the folder `licenses`.
+|===
+
+Vecosim appears in the application menu of your desktop.
+It is also offered under *Open with* for OSI trace files (`.osi`); an existing default application for `.osi` files is kept.
+
+=== Wayland and XWayland
+
+On a Wayland session, Vecosim runs as a Wayland application, with one exception: on GNOME 46.0 to 46.2, the GNOME version of Ubuntu 24.04, it runs on XWayland.
+These GNOME versions have a bug (GNOME bug https://gitlab.gnome.org/GNOME/mutter/-/issues/3552[mutter#3552^]): GNOME Shell crashes when an application closes a popup, such as a tooltip, while the GPU is still busy with the application's window.
+The crash ends the whole desktop session, so all applications close and you are logged out.
+Vecosim's 3D view keeps the GPU busy, above all while it loads the 3D models of a scene, so Vecosim can trigger this crash on Wayland.
+On XWayland, GNOME does not handle Vecosim's popups as Wayland popups and cannot crash on them.
+
+Vecosim logs this as a message in its log file (see xref:errors-and-logs.adoc[]).
+To choose the platform yourself, set the environment variable `QT_QPA_PLATFORM` before starting Vecosim, for example `QT_QPA_PLATFORM=wayland vecosim` for Wayland; Vecosim then keeps your choice.
+
+== Windows 10 and 11
+
+=== Run the installer
+
+. Download `vecosim-<version>-win64.exe` from the releases.
+. Run it.
+The installer is not signed, so Windows SmartScreen may show "Windows protected your PC": choose *More info*, then *Run anyway*.
+. Follow the installer. It offers to add `vecosim-cli` to your `PATH` (on by default, for the current user) and to create a desktop shortcut.
+
+Vecosim is installed into `C:\Program Files\Vecosim` with an entry in the Start menu.
+It is offered under *Open with* for OSI trace files (`.osi`); an existing default application for `.osi` files is kept.
+To remove Vecosim again, uninstall it in the Windows settings under *Apps*.
+
+=== What the installer installs
+
+[cols="1,2"]
+|===
+|Path in `C:\Program Files\Vecosim` |Content
+
+|`vecosim.exe`
+|The Vecosim application with its graphical user interface.
+
+|`bin\vecosim-cli.exe`
+|The command line runner for headless runs, see xref:headless.adoc[]. The application also uses it as its simulation engine.
+
+|`fmus`
+|The FMUs shipped with Vecosim: `esmini.fmu` (xref:esmini.adoc[esmini scenario player]), and `lidar_32layer.fmu` (xref:lidar.adoc[Lidar 32 layer]) with its license `lidar_32layer_LICENSE.md` next to it.
+
+|`examples`
+|The example trace, the example systems, their scenario, road network and 3D models, see xref:first-run.adoc[].
+
+|`LICENSE`, `THIRD-PARTY-NOTICES.txt`, `licenses`
+|Vecosim's license and the license texts of all third-party components.
+|===
+
+== Licenses
+
+menu:Help[About Vecosim] lists all third-party components with their versions and licenses, and the bundled sensor models with their own licenses.
+
+== System requirements
+
+Graphics::
+A graphics driver with OpenGL 4.5.
+Vecosim draws its 3D view with OpenGL 4.5 Core.
+
+NVIDIA RTX GPU for the lidar::
+The bundled lidar model needs an NVIDIA RTX GPU, since it uses CUDA and NVIDIA OptiX, with an NVIDIA driver of version 535 or later (CUDA 12.2) on Linux and 595 or later (CUDA 13.2) on Windows; no CUDA Toolkit is needed (see xref:lidar.adoc#requirements[Requirements of the lidar model]).
+Vecosim itself, including the esmini scenario player, runs without an NVIDIA GPU.
+On laptops with two GPUs, Vecosim starts its simulation engine on the dedicated GPU.

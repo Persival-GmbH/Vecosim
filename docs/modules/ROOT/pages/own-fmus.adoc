@@ -1,0 +1,109 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Using your own FMUs
+
+Vecosim runs FMI 2.0 Co-Simulation FMUs that exchange OSI messages according to https://github.com/OpenSimulationInterface/osi-sensor-model-packaging[OSMP^], the OSI Sensor Model Packaging.
+Support for FMI 3.0 follows in a later release.
+This page lists what an FMU needs and how Vecosim calls it.
+Add your FMU with *Add FMU...* in the Orchestration tab, or drop it onto the canvas; Check Configuration then lists everything Vecosim finds missing.
+
+== Requirements
+
+FMI 2.0 Co-Simulation::
+The FMU must support Co-Simulation according to FMI 2.0.
+FMUs for Model Exchange only and FMI 3.0 FMUs are not supported; Check Configuration reports them as errors.
+An FMU that needs an external tool (`needsExecutionTool`) gets a warning.
+
+A binary for your platform::
+The FMU must contain `binaries/linux64/<modelIdentifier>.so` to run on Linux, and `binaries/win64/<modelIdentifier>.dll` to run on Windows.
+Source-code-only FMUs are not compiled by Vecosim.
+
+OSMP ports::
+The FMU must have at least one OSMP input or output.
+
+== OSMP ports
+
+An OSMP port passes a serialized OSI message as a pointer and a size, in three Integer variables:
+
+----
+<name>.base.lo    lower 32 bits of the address
+<name>.base.hi    upper 32 bits of the address
+<name>.size       size of the message in bytes
+----
+
+The three variables must have the same causality: `input` for an input port, `output` for an output port.
+
+Vecosim takes the OSI message type of a port from:
+
+* the `mime-type` of its `net.pmsf.osmp` annotation in `modelDescription.xml`, for example `application/x-open-simulation-interface; type=SensorView; version=3.8.0`, and
+* its name, `OSMP<Message>In` or `OSMP<Message>Out`, for example `OSMPSensorViewIn` or `OSMPSensorDataOut`. Array names such as `OSMPSensorDataIn[2]` are allowed.
+
+If the two disagree, Vecosim uses the name and warns.
+A port whose message type cannot be determined is reported.
+An FMU without the `net.pmsf.osmp` annotation gets an Info; Vecosim then works with the names alone.
+
+Vecosim connects only ports of the same OSI message type.
+The visualizer accepts GroundTruth, SensorView and SensorData; a trace writer accepts every OSI message type.
+
+=== OSI version
+
+The OSMP annotation declares the OSI version of the FMU (`osi-version`).
+Vecosim, built with OSI 3.8.0, checks it like the version of a stream: an older minor version is an Info, a newer minor version a Warning, another major version an Error.
+
+[#sensor-view-configuration]
+== Sensor view configuration
+
+An FMU can request a sensor view configuration with the parameters `OSMPSensorViewInConfigRequest` and `OSMPSensorViewInConfig` (OSMP calls them the configuration request and the configuration).
+Vecosim handles them itself; you do not connect them on the canvas.
+
+During initialization, after `fmi2EnterInitializationMode`, Vecosim:
+
+. reads the request, a serialized `osi3::SensorViewConfiguration`,
+. checks its OSI version,
+. passes the request back unchanged as the configuration, and
+. checks that the request now mirrors the configuration, as OSMP requires; otherwise it warns.
+
+The log shows the main values of the configuration, such as range and field of view.
+An FMU that requests no configuration gets an Info.
+
+Vecosim does not provide initial ground truth through `OSMPGroundTruthInit`; an FMU that accepts it gets an Info.
+
+== Parameters
+
+Vecosim sets the parameter values of the system after `fmi2Instantiate`, before `fmi2SetupExperiment` and `fmi2EnterInitializationMode`.
+Real, Integer, Boolean and String parameters are supported.
+Values not set in the system keep the FMU's default (`start`).
+
+String parameters that are paths are resolved to absolute paths before they are set, so an FMU gets a usable path wherever the system file is.
+See xref:orchestration.adoc#parameters[Parameters] for how Vecosim decides whether a String parameter is a path.
+
+== Step size and time
+
+* The step size of a node is set in the system; without one, Vecosim uses the `stepSize` of the FMU's `DefaultExperiment`, else 0.1 s.
+* `fmi2SetupExperiment` gets the start time and, if the system has one, the end time.
+* Each `fmi2DoStep` advances by the node's step size. An FMU never steps past the end time.
+* Before each step, Vecosim sets the inputs to the newest message of each connected producer. After each step, it reads the outputs.
+
+== Finishing
+
+An FMU signals that it has finished, for example because its scenario has ended, by returning `fmi2Discard` from `fmi2DoStep` and `fmi2True` for `fmi2GetBooleanStatus(fmi2Terminated)`.
+With the end type *First component finishes*, the run then ends.
+
+An FMU that returns `fmi2Error` or `fmi2Fatal` fails the run.
+
+== Threads and processes
+
+* All FMUs run in the engine process, which is separate from the GUI: an FMU that crashes ends only the run, and Vecosim names the FMU and the call.
+* Each FMU instance is always called from the same thread, from instantiation to `fmi2FreeInstance`. This matters for GPU-based models that bind a graphics context to a thread.
+* An FMU that declares `canBeInstantiatedOnlyOncePerProcess` can be used only once per system.
+* Vecosim loads each FMU's library with its own symbols, so FMUs with their own static copies of OSI and protobuf work side by side. Link OSI and protobuf statically into your FMU.
+
+== Logging
+
+Messages that the FMU sends through the FMI logger appear in Vecosim's messages and log with the node as source.
+With `vecosim-cli --verbose`, Vecosim switches on the FMU's debug logging.
+
+== Examples
+
+The bundled FMUs follow these rules: see xref:esmini.adoc[] for a source with optional closed-loop inputs, and xref:lidar.adoc[] for a sensor model with a sensor view configuration.
+The https://github.com/OpenSimulationInterface/osi-sensor-model-packaging[OSMP repository^] contains example FMUs (OSMPDummySource, OSMPDummySensor) to start your own.

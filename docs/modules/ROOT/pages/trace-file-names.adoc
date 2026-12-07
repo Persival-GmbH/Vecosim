@@ -1,0 +1,76 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Trace file names
+
+Vecosim reads and writes binary OSI trace files (`.osi`) named after the OSI trace file naming convention:
+
+----
+<timestamp>_<type>_<OSI version>_<protobuf version>_<number of frames>_<custom>.osi
+----
+
+For example, `20250501T084511Z_sd_370_2112_84_example.osi` is a SensorData trace recorded on 1 May 2025 at 08:45:11 UTC with OSI 3.7.0 and the protobuf version `2112`, with 84 frames and the custom part `example`.
+
+[cols="1,3"]
+|===
+|Field |Content
+
+|`<timestamp>`
+|The start of the recording in UTC, as `YYYYMMDDTHHMMSSZ`.
+
+|`<type>`
+|The OSI message type, see below.
+
+|`<OSI version>`
+|The OSI version as digits without dots, for example `380` for 3.8.0; `0` if unknown.
+
+|`<protobuf version>`
+|The protobuf version as digits without dots.
+
+|`<number of frames>`
+|The number of messages in the file, or `incomplete` for a recording that was not closed cleanly.
+
+|`<custom>`
+|A free part. Vecosim writes letters, digits, `-`, `_` and `.` and replaces every other character with `-`. It may be missing.
+|===
+
+== Message type abbreviations
+
+[cols="1,2"]
+|===
+|Abbreviation |Message type
+
+|`gt` |GroundTruth
+|`sv` |SensorView
+|`sd` |SensorData
+|`svc` |SensorViewConfiguration
+|`tc` |TrafficCommand
+|`tcu` |TrafficCommandUpdate
+|`tu` |TrafficUpdate
+|`mr` |MotionRequest
+|`su` |StreamingUpdate
+|`hvd` |HostVehicleData
+|===
+
+Vecosim shows traces of the types GroundTruth, SensorView and SensorData.
+A trace writer records every message type in the table.
+
+== Reading
+
+To find the message type of a trace, Vecosim reads only the first two fields of the name, the timestamp and the type.
+So a trace with `incomplete` instead of the number of frames is recognized as well.
+If the name does not follow the convention, Vecosim asks for the message type.
+
+== Writing
+
+A trace writer names its trace as follows:
+
+* `<timestamp>` is the start time of the run, so the traces of every run have new names and earlier traces are kept. Only a file with exactly the same name is replaced.
+* `<OSI version>` is the OSI version the producing FMU declares for its output.
+* `<protobuf version>` is the version of the protobuf library Vecosim is built with.
+* `<custom>` is the trace writer's name and the producing node's name, joined by `_`, for example `trace-writer_esmini` for the trace writer "trace writer" that records esmini's output.
+
+While the run is going on, the number of frames is `incomplete`.
+When the trace is closed cleanly, at the end of the run or when you stop it, Vecosim renames it with the number of frames.
+After a crash of the engine, the trace keeps the name with `incomplete`.
+
+For example, a run of the example system "Two vehicles" writes a trace such as `20261127T101500Z_sv_380_<protobuf version>_<frames>_trace-writer_esmini.osi`.

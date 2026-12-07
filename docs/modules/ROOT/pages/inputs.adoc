@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: 2026 Persival GmbH
+// SPDX-License-Identifier: MPL-2.0
+= Traces, TCP and 3D models
+
+Besides running a system (see xref:running-systems.adoc[]), Vecosim shows OSI data from trace files and from a TCP connection.
+Opening a trace or a TCP connection selects the Visualization tab.
+
+== OSI versions
+
+Vecosim is built with OSI 3.8.0 and reads OSI 3.x messages of any minor version.
+It checks the version of each stream once, with its first message:
+
+* an older minor version is reported as an Info,
+* a newer minor version as a Warning,
+* another major version as an Error,
+* a message without a version as a Warning.
+
+== OSI trace files
+
+Vecosim opens binary OSI trace files (`.osi`) with GroundTruth, SensorView or SensorData messages.
+
+* Choose menu:File[Open OSI Trace...] (kbd:[Ctrl+Shift+O]).
+* Drop the file onto the window.
+* Give it on the command line: `vecosim trace.osi`.
+* Use *Open with* in the file manager.
+
+Vecosim takes the message type from the file name, which follows the OSI trace file naming convention, for example `20250501T084511Z_sd_370_2112_84_example.osi` for SensorData; see xref:trace-file-names.adoc[].
+If the name does not follow the convention, Vecosim asks for the message type.
+
+The timeline uses the timestamps of the frames.
+Without usable timestamps, the frames are placed 100 ms apart.
+See xref:visualization.adoc#playback-of-traces[Playback of traces] for the playback bar.
+
+== TCP connection
+
+Vecosim shows an OSI stream that another simulation sends over TCP, using https://zeromq.org/[ZeroMQ^].
+
+Choose menu:File[Set TCP Connection...] (kbd:[Ctrl+T]) and set:
+
+IP:: The IPv4 address or host name of the sender, for example `127.0.0.1`.
+Port:: The port, 1 to 65535; the default is 3456.
+OSI Message Type:: SensorData, SensorView or GroundTruth.
+Message Pattern:: *Push/Pull*, where the sender does not wait for Vecosim, or *Client/Server*, where the sender waits until Vecosim has drawn each frame. Choose the pattern the sender uses.
+
+Vecosim remembers the connection settings.
+To connect from the command line:
+
+[source,bash]
+----
+vecosim --tcp-connection 127.0.0.1 3456 sd pp   # <ip or host name> <port> <sd|sv|gt> <pp|cs>
+----
+
+`sd`, `sv` and `gt` stand for SensorData, SensorView and GroundTruth, `pp` for Push/Pull and `cs` for Client/Server.
+
+A TCP stream has no playback bar: Vecosim always shows the newest frame.
+
+=== Wire format
+
+Vecosim connects to `tcp://<ip>:<port>`, where the sender binds a ZeroMQ socket.
+Every ZeroMQ message is a single-part message with one serialized OSI message of the chosen type and no header.
+Only standard ZeroMQ socket types are used:
+
+Push/Pull (`pp`)::
+The sender binds `ZMQ_PUSH`, Vecosim connects `ZMQ_PULL`.
+The sender does not wait for Vecosim; if messages arrive faster than Vecosim shows them, Vecosim shows the newest one and skips the others.
+
+Client/Server (`cs`)::
+The sender binds `ZMQ_REP`, Vecosim connects `ZMQ_REQ` and sends the string `ready` for every message; the sender replies with the next OSI message, so it waits for Vecosim.
+Vecosim sends the next `ready` only after the current frame is drawn completely, with all models, textures and the sky loaded.
+If that does not happen within 60 s, or while the window is minimized, Vecosim requests the next frame anyway.
+
+Possible senders:
+
+* The https://github.com/openMSL/sl-5-3-osmp-network-proxy[OSMP network proxy FMU^] forwards the OSI data of a co-simulation.
+* The https://github.com/openMSL/sl-5-4-standalone-osi-trace-file-player[standalone OSI trace file player^] sends a binary `.osi` trace with Push/Pull, which is useful for testing:
++
+[source,bash]
+----
+standalone_osi_trace_file_player 20250501T084511Z_sd_370_2112_84_example.osi 100 127.0.0.1 3456
+----
+
+[#3d-models]
+== 3D models
+
+Vecosim draws moving objects, stationary objects and the stationary environment with the 3D models their OSI `model_reference` names.
+
+* A model reference names an OpenMATERIAL 3D asset file (`.xoma`). Vecosim validates it against the OpenMATERIAL 3D schema of the version the file states, and loads the glTF model next to it: a `.gltf` file of the same name, else a `.glb` file.
+* Vecosim knows OpenMATERIAL 3D 1.0.0 and 1.1.0. Files of a newer version are used too: Vecosim checks them against the 1.1.0 schema, reads what it needs from them, and lists them in an Info message.
+* A model reference is an absolute path or a path relative to:
+** the trace's folder, for a trace,
+** in a live run, the folder of the file in the only path parameter of the ground-truth source's FMU, for example the folder of esmini's scenario; else the system file's folder.
+* A TCP stream has no folder, so relative references cannot be resolved; send absolute ones.
+
+An object without a usable model is drawn as its base polygon extruded to its height, else as a box of its dimensions.
+The stationary environment has no such fallback.
+
+Problems with OpenMATERIAL 3D files are reported as warnings.
+You can switch them off per kind on the *Warnings* page of menu:File[Settings...]; see xref:settings.adoc[].
+
+The example models that come with Vecosim are in `/usr/share/vecosim/examples/models` on Linux and in `C:\Program Files\Vecosim\examples\models` on Windows.
