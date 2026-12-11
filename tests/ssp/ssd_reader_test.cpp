@@ -14,6 +14,7 @@
 #include "cosim/cosim_error.h"
 #include "ssd_test_support.h"
 #include "ssp/ssd_paths.h"
+#include "ssp/ssd_writer.h"
 #include "support/collecting_reporter.h"
 
 namespace vecosim::ssp {
@@ -214,6 +215,34 @@ TEST(SsdReaderTest, TreatsTheTraceWriterOutputFolderAsAPath) {
     EXPECT_EQ(result.document->components[0].parameters[0].value, "/project/systems/out");
     EXPECT_FALSE(result.document->absolute_outside_paths);
     EXPECT_TRUE(result.reports.empty());
+}
+
+TEST(SsdReaderTest, ReadsATracePlayerWithItsTraceFileAsAPathAndWritesItBack) {
+    // The trace file is a path even without Vecosim's list of path parameters, as for a hand-written file.
+    const std::string player = R"(<ssd:Component name="p" type="application/x-vecosim-trace-player" source="urn:de.persival.vecosim:trace-player"><ssd:Connectors>)" +
+                               Triple("OSMPOut", "output") +
+                               "</ssd:Connectors><ssd:ParameterBindings><ssd:ParameterBinding><ssd:ParameterValues><ssv:ParameterSet version=\"1.0\" name=\"p\"><ssv:Parameters>"
+                               "<ssv:Parameter name=\"trace_file\"><ssv:String value=\"traces/drive.mcap\"/></ssv:Parameter>"
+                               "<ssv:Parameter name=\"channel\"><ssv:String value=\"Esmini.OSMPSensorViewOut\"/></ssv:Parameter></ssv:Parameters></ssv:ParameterSet>"
+                               "</ssd:ParameterValues></ssd:ParameterBinding></ssd:ParameterBindings></ssd:Component>";
+    const SsdReadResult result = Parse(Ssd(player));
+    ASSERT_TRUE(result.document);
+    EXPECT_TRUE(result.reports.empty());
+    const SsdComponent& component = result.document->components[0];
+    EXPECT_EQ(component.kind, cosim::NodeKind::kTracePlayer);
+    ASSERT_EQ(component.ports.size(), 1U);
+    EXPECT_EQ(component.ports[0].direction, PortDirection::kOutput);
+    ASSERT_EQ(component.parameters.size(), 2U);
+    EXPECT_TRUE(component.parameters[0].is_path);
+    EXPECT_EQ(component.parameters[0].value, "/project/systems/traces/drive.mcap");
+    EXPECT_FALSE(component.parameters[1].is_path);
+
+    const std::string written = FormatSsd(*result.document, kDirectory, "system.ssd");
+    EXPECT_NE(written.find(R"(type="application/x-vecosim-trace-player" source="urn:de.persival.vecosim:trace-player")"), std::string::npos) << written;
+    EXPECT_NE(written.find(R"(value="traces/drive.mcap")"), std::string::npos) << written;
+    const SsdReadResult again = Parse(written);
+    ASSERT_TRUE(again.document);
+    EXPECT_EQ(*again.document, *result.document);
 }
 
 TEST(SsdReaderTest, AnAbsolutePathInsideTheFolderKeepsRelativePaths) {

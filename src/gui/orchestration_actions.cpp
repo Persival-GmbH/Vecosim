@@ -55,6 +55,7 @@ void OrchestrationTab::ShowContextMenu(const CanvasTarget& target, const QPoint&
             menu.addAction(tr("Add FMU..."), this, [this, scene_position] { ShowAddFmuDialog(scene_position); });
             menu.addAction(tr("Add Visualizer"), this, [this, scene_position] { AddBuiltIn(cosim::NodeKind::kVisualizer, scene_position); });
             menu.addAction(tr("Add Trace Writer"), this, [this, scene_position] { AddBuiltIn(cosim::NodeKind::kTraceWriter, scene_position); });
+            menu.addAction(tr("Add Trace Player"), this, [this, scene_position] { AddBuiltIn(cosim::NodeKind::kTracePlayer, scene_position); });
             menu.addSeparator();
             menu.addAction(select_all_action_);
             menu.addAction(tr("Fit"), view_, &SystemCanvasView::FitAll);

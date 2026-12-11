@@ -381,6 +381,8 @@ void PropertiesPanel::ShowComponent(const ssp::SsdDocument& document, const ssp:
     if (component.kind == cosim::NodeKind::kFmu) {
         AddFmuRows(document, component, result);
         AddStepSize(component, fmu_interface);
+    } else if (component.kind == cosim::NodeKind::kTracePlayer) {
+        AddStepSize(component, nullptr);
     } else {
         AddProperty(tr("Step size"), Text(editor::RateText(component, nullptr)));
     }
@@ -393,6 +395,9 @@ void PropertiesPanel::ShowComponent(const ssp::SsdDocument& document, const ssp:
             break;
         case cosim::NodeKind::kTraceWriter:
             AddTraceWriterRows(document, component);
+            break;
+        case cosim::NodeKind::kTracePlayer:
+            AddTracePlayerRows(document, component);
             break;
         case cosim::NodeKind::kFmu:
             if (!result) {
@@ -481,8 +486,13 @@ void PropertiesPanel::AddStepSize(const ssp::SsdComponent& component, const fmi:
     field->SetCommittedText(Text(component.step_size.value_or(std::string())));
     field->setReadOnly(!editable_);
     const QString fmu_default = fmu_interface != nullptr && fmu_interface->default_step_size ? Text(*fmu_interface->default_step_size) : QString();
-    field->setPlaceholderText(fmu_default.isEmpty() ? tr("FMU default") : tr("%1 (default)").arg(fmu_default));
-    field->SetHelp(tr(R"(Seconds as a decimal or a fraction, e.g. "0.05" or "1/30"; empty for the FMU's default)"));
+    if (component.kind == cosim::NodeKind::kTracePlayer) {
+        field->setPlaceholderText(tr("Rate of the trace"));
+        field->SetHelp(tr(R"(Seconds as a decimal or a fraction, e.g. "0.05" or "1/30"; empty to step at the interval of the trace's messages)"));
+    } else {
+        field->setPlaceholderText(fmu_default.isEmpty() ? tr("FMU default") : tr("%1 (default)").arg(fmu_default));
+        field->SetHelp(tr(R"(Seconds as a decimal or a fraction, e.g. "0.05" or "1/30"; empty for the FMU's default)"));
+    }
     field->SetChecker([](const QString& text) { return Text(editor::CheckStepSize(text.toStdString()).problem); });
     // The rate follows the text while it is typed.
     ssp::SsdComponent unset = component;
@@ -562,6 +572,71 @@ void PropertiesPanel::AddTraceWriterRows(const ssp::SsdDocument& document, const
         }
     }
     AddProperty(tr("Records"), recorded);
+}
+
+void PropertiesPanel::AddTracePlayerRows(const ssp::SsdDocument& document, const ssp::SsdComponent& player) {
+    auto* row = new QWidget(content_);  // NOLINT(cppcoreguidelines-owning-memory): owned by the form
+    auto* layout = new QHBoxLayout(row);
+    layout->setContentsMargins(0, 0, 0, 0);
+    auto* field = new ValidatedLineEdit(row);
+    field->setObjectName(QStringLiteral("trace_file"));
+    field->SetCommittedText(ParameterValue(player, ssp::kTracePlayerTraceFile));
+    field->setReadOnly(!editable_);
+    field->setPlaceholderText(tr("Not set: choose an .osi or .mcap trace"));
+    field->SetHelp(tr("OSI trace file to play; saved relative to the system file"));
+    const std::filesystem::path base = base_directory_;
+    field->SetChecker([base](const QString& text) {
+        const std::string trimmed = editor::Trimmed(text.toStdString());
+        if (trimmed.empty() || editor::AbsolutePath(trimmed, base)) {
+            return QString();
+        }
+        return tr("A relative path needs a saved system; enter an absolute path or save the system first.");
+    });
+    const std::string name = player.name;
+    const auto commit_file = [this, name, base](const QString& text) {
+        const std::string trimmed = editor::Trimmed(text.toStdString());
+        const std::string file = trimmed.empty() ? std::string() : editor::AbsolutePath(trimmed, base).value_or(trimmed);
+        Commit([name, file](const ssp::SsdDocument& system) { return editor::SetTraceFile(system, name, file); }, tr("Set Trace File of %1").arg(Text(name)),
+               QStringLiteral("trace_file"));
+    };
+    field->SetCommitter(commit_file);
+    auto* browse = new QPushButton(tr("Browse..."), row);
+    browse->setObjectName(QStringLiteral("browse_trace_file"));
+    browse->setEnabled(editable_);
+    connect(browse, &QPushButton::clicked, this, [this, commit_file, field] {
+        if (!path_asker_) {
+            return;
+        }
+        const QString start = field->text().isEmpty() ? Text(base_directory_.u8string()) : field->text();
+        const QString file = path_asker_(PathKind::kTrace, tr("Choose Trace File"), start);
+        if (!file.isEmpty()) {
+            commit_file(file);
+        }
+    });
+    layout->addWidget(field, 1);
+    layout->addWidget(browse);
+    AddRow(tr("Trace file"), row);
+
+    auto* channel = new ValidatedLineEdit(content_);  // NOLINT(cppcoreguidelines-owning-memory): owned by the form
+    channel->setObjectName(QStringLiteral("channel"));
+    channel->SetCommittedText(ParameterValue(player, ssp::kTracePlayerChannel));
+    channel->setReadOnly(!editable_);
+    channel->setPlaceholderText(tr("The only OSI channel"));
+    channel->SetHelp(tr("Channel (topic) of an .mcap trace to play; empty if the file has one OSI channel"));
+    channel->SetCommitter([this, name](const QString& text) {
+        const std::string value = editor::Trimmed(text.toStdString());
+        Commit([name, value](const ssp::SsdDocument& system) { return editor::SetTraceChannel(system, name, value); }, tr("Set Channel of %1").arg(Text(name)),
+               QStringLiteral("channel"));
+    });
+    AddRow(tr("Channel"), channel);
+
+    QStringList consumers;
+    for (const auto& connection : document.connections) {
+        if (connection.from.node == player.name) {
+            consumers.append(Text(connection.to.node + "." + connection.to.port));
+        }
+    }
+    AddProperty(tr("Plays to"), consumers.isEmpty() ? tr("Nobody: the output is not connected") : consumers.join(QStringLiteral(", ")));
 }
 
 void PropertiesPanel::AddVisualizerRows(const ssp::SsdDocument& document, const ssp::SsdComponent& visualizer, const editor::InterfaceMap& interfaces) {

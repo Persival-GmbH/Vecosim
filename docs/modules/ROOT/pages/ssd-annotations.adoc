@@ -24,6 +24,9 @@ Other tools such as easySSP and OpenMCx read the same files.
 |`ssd:Component` with `type="application/x-vecosim-trace-writer"` and `source="urn:de.persival.vecosim:trace-writer"`
 |A trace writer, with the input `OSMPIn` and the String parameter `output_folder`.
 
+|`ssd:Component` with `type="application/x-vecosim-trace-player"` and `source="urn:de.persival.vecosim:trace-player"`
+|A trace player, with the output `OSMPOut`, the String parameter `trace_file` (the `.osi` or `.mcap` file to play) and the optional String parameter `channel` (the topic of the `.mcap` channel to play). An optional step size in `vc:Component` overrides the interval of the trace.
+
 |`ssd:Connectors`
 |The OSMP ports of a component, see <<osmp-ports>>.
 
@@ -111,7 +114,7 @@ In the `ssd:Annotations` of an `ssd:Component`:
 |For the visualizer: the input whose ground truth is the 3D scene, for example `OSMPIn[1]`. Without it, the first SensorView input is used.
 
 |`vc:Paths/vc:Path/@parameter`
-|The name of a String parameter that is a path. Vecosim resolves its value relative to the system file and writes it relative to the system file. `vc:Paths` may also stand directly in the annotation. A trace writer's `output_folder` is always a path.
+|The name of a String parameter that is a path. Vecosim resolves its value relative to the system file and writes it relative to the system file. `vc:Paths` may also stand directly in the annotation. A trace writer's `output_folder` and a trace player's `trace_file` are always paths.
 |===
 
 The element and its attributes are written only when they have a value.

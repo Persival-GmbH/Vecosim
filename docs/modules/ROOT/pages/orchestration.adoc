@@ -55,7 +55,7 @@ See xref:ssd-annotations.adoc[] for the file format.
 
 Library (left)::
 The nodes you can add.
-Built-in::: *Visualizer* and *Trace Writer*.
+Built-in::: *Visualizer*, *Trace Writer* and *Trace Player*.
 Bundled::: The FMUs shipped with Vecosim: *esmini* and *Lidar 32 layer*. The tooltip describes each FMU, names what it needs and shows its file.
 Recent FMUs::: The FMUs you added last. While there are none, the list shows the hint "FMUs you add appear here".
 Add FMU...::: Chooses an FMU file and adds it.
@@ -80,7 +80,7 @@ image::orchestration-esmini.png[Orchestration tab: the library with Built-in, Bu
 * Drag an entry of the library onto the canvas, or double-click it.
 * Click *Add FMU...* below the library.
 * Drop `.fmu` files from the file manager onto the canvas.
-* Right-click the empty canvas and choose *Add FMU...*, *Add Visualizer* or *Add Trace Writer*.
+* Right-click the empty canvas and choose *Add FMU...*, *Add Visualizer*, *Add Trace Writer* or *Add Trace Player*.
 
 Vecosim reads an added FMU at once, without unpacking it, and gives its node the FMU's ports.
 An FMU that cannot be used is added as well, and its node shows why.
@@ -98,6 +98,11 @@ Trace Writer::
 Records the OSI stream connected to its single input `OSMPIn` into a trace file in its output folder.
 A trace writer added to a saved system records into the folder `output` next to the system file.
 See xref:running-systems.adoc#trace-writer[Recording traces].
+
+Trace Player::
+Plays an OSI trace file, a binary trace (`.osi`) or a multi channel trace (`.mcap`), on its single output `OSMPOut`, like an FMU that sends recorded data.
+Use it when a recorded SensorView, rather than a scenario, is the input of a sensor model.
+See xref:running-systems.adoc#trace-player[Playing traces].
 
 == Connecting
 
@@ -128,7 +133,7 @@ Right-click on the canvas for these commands:
 |Where |Commands
 
 |Empty canvas
-|Add FMU..., Add Visualizer, Add Trace Writer, Select All, Fit
+|Add FMU..., Add Visualizer, Add Trace Writer, Add Trace Player, Select All, Fit
 
 |Node
 |Rename..., Delete; for FMU nodes Locate FMU... and Update Node; for the visualizer Record All Visualized Streams; for a node with one output Record Selected Output
@@ -211,6 +216,16 @@ Vecosim saves it relative to the system file.
 A relative folder needs a saved system.
 A trace writer without an output folder is an error, so a system with one does not run.
 
+=== A trace player
+
+*Trace file*: the `.osi` or `.mcap` file to play, typed or chosen with *Browse...*.
+*Channel*: for an `.mcap` file with several OSI channels, the topic of the channel to play; empty if the file has one OSI channel.
+*Step size*: empty to step at the interval of the trace's messages, so that one message is sent per step.
+A trace player without an existing trace file is an error, so a system with one does not run.
+
+The OSI message type of an `.osi` file comes from its name, so connections are checked against it while you edit.
+The channel of an `.mcap` file is read when the system runs; a channel that does not fit the connected inputs is reported then.
+
 === The visualizer
 
 Its inputs with the stream connected to each, the ground-truth source, and *Record All Visualized Streams*.
@@ -235,7 +250,7 @@ Among others, Vecosim checks:
 * that each FMU is an FMI 2.0 Co-Simulation FMU with OSMP ports and a binary for this platform (FMI 3.0 and Model Exchange are rejected),
 * that an FMU that can be instantiated only once per process is used only once,
 * that each FMU file exists, and that the system's ports and parameters still exist in the FMU,
-* that esmini has a scenario and every trace writer has an output folder,
+* that esmini has a scenario, every trace writer has an output folder and every trace player has a trace file it can play,
 * that the system has at most one visualizer and its inputs are connected to GroundTruth, SensorView or SensorData.
 
 *Run* refuses to start a system with errors.

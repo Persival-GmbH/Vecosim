@@ -387,8 +387,9 @@ class OrchestrationTabTest : public QObject {
         QSettings settings(Path(temp_->Path() / "settings.ini"), QSettings::IniFormat);
         tab_->SetSettings(&settings);
         const LibraryPanel& library = *tab_->Library();
-        QCOMPARE(library.Tree()->topLevelItem(0)->childCount(), 2);
+        QCOMPARE(library.Tree()->topLevelItem(0)->childCount(), 3);
         QCOMPARE(library.Tree()->topLevelItem(0)->child(0)->text(0), QStringLiteral("Visualizer"));
+        QCOMPARE(library.Tree()->topLevelItem(0)->child(2)->text(0), QStringLiteral("Trace Player"));
         QVERIFY(library.BundledSection()->isHidden());
         // Empty state: a hint that cannot be selected, dragged or double-clicked.
         QVERIFY(library.ShowsRecentFmusHint());

@@ -37,7 +37,7 @@ class LibraryPanel : public QWidget {
 
     /**
      * @brief Returns the entry of a built-in node.
-     * @param kind kVisualizer or kTraceWriter.
+     * @param kind kVisualizer, kTraceWriter or kTracePlayer.
      * @return E.g. "builtin:visualizer".
      */
     static QString EntryForKind(cosim::NodeKind kind);

@@ -46,7 +46,7 @@ IncludeCategories:
   - Regex: '^((<|")(argparse|glad|glm|gtest|gmock|nlohmann|mapbox)/)'
     Priority: 6
   # direct files
-  - Regex: '^((<|")(ktx|stb_image|GltfIblSampler|tiny_gltf|ft2build|zmq|miniz|pugixml|fmi2[[:alnum:]]+|qwt_[[:alnum:]_]+)(.h|.hpp)(>|"))'
+  - Regex: '^((<|")(ktx|stb_image|GltfIblSampler|tiny_gltf|ft2build|zmq|miniz|pugixml|zstd|lz4frame|lz4|fmi2[[:alnum:]]+|qwt_[[:alnum:]_]+)(.h|.hpp)(>|"))'
     Priority: 6
   # osi protobuf headers
   - Regex: '^(<|")osi_.*\.pb\.h(>|")$'

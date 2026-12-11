@@ -21,6 +21,7 @@ enum class NodeKind : std::uint8_t {
     kFmu,          ///< An FMU, stepped at its own rate.
     kTraceWriter,  ///< Built-in, event-driven: writes one input stream to an OSI trace file.
     kVisualizer,   ///< Built-in, event-driven: forwards its input streams to the 3D view.
+    kTracePlayer,  ///< Built-in, stepped like an FMU: plays the messages of an OSI trace file on its one output.
 };
 
 /// A port of a node, by names, as stored in the SSD.

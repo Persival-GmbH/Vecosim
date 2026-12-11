@@ -146,7 +146,7 @@ Open, closing the window and quitting ask to save them (Save / Discard / Cancel)
 
 The Orchestration tab shows the system as a graph and edits it:
 
-- **Canvas** (middle): one node per component (FMU, visualizer, trace writer) with its name, kind and step size or
+- **Canvas** (middle): one node per component (FMU, visualizer, trace writer, trace player) with its name, kind and step size or
   rate, and one row per OSMP port with its message type, inputs on the left and outputs on the right; connections from
   outputs to inputs; the visualizer's ground-truth input is marked "GT". Nodes are placed where the file's
   `ssd:ElementGeometry` puts them (SSP coordinates, y up, as in easySSP), scaled down uniformly when the file's nodes
@@ -180,6 +180,9 @@ The Orchestration tab shows the system as a graph and edits it:
     system file with its `vc:Path`;
   - a trace writer's output folder (typed or with Browse...); a trace writer without one is an error, so a system
     with one does not run;
+  - a trace player's trace file (`.osi` or `.mcap`, typed or with Browse...), the channel of an `.mcap` file with
+    several OSI channels, and its step size (empty: the interval of the trace); a trace player without a trace file it
+    can play is an error;
   - the visualizer's ground-truth source;
   - the system's name, start time, end time (empty: run until stopped), end type (End time or First component
     finishes) and pacing (Not set, Real time or Unlimited), all stored in the system file.
@@ -282,8 +285,8 @@ VECOSIM_ENGINE=/path/to/other/build/src/cli/vecosim-cli build/src/vecosim --run 
 ## Running systems from the command line
 
 `vecosim-cli` runs a co-simulation system without a GUI and without a display, e.g. in a CI pipeline. A system is an
-SSP system structure description (`.ssd`) that connects OSMP FMUs (FMI 2.0 Co-Simulation) and trace writers, which
-record OSI streams as `.osi` traces. The package puts `vecosim-cli` on the `PATH`; in a build it is `build/src/cli/vecosim-cli` (Windows: `build\vecosim-cli.exe`).
+SSP system structure description (`.ssd`) that connects OSMP FMUs (FMI 2.0 Co-Simulation), trace players, which play
+recorded `.osi` or `.mcap` traces into the system, and trace writers, which record OSI streams as `.osi` traces. The package puts `vecosim-cli` on the `PATH`; in a build it is `build/src/cli/vecosim-cli` (Windows: `build\vecosim-cli.exe`).
 
 ```bash
 vecosim-cli run system.ssd --end-time 10 --output-dir results

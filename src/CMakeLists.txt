@@ -11,6 +11,7 @@ add_library(vecosim_core STATIC
     about/third_party_notices.cpp
     data/data_model.cpp
     osi/host_vehicle.cpp
+    osi/mcap_file.cpp
     osi/message_arena_pool.cpp
     osi/message_header.cpp
     osi/osi_normalization.cpp

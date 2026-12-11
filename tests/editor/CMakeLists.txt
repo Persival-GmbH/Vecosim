@@ -17,6 +17,7 @@ vecosim_add_gtest(vecosim_editor_tests
         system_layout_test.cpp
         system_problems_test.cpp
         system_view_test.cpp
+        trace_player_editing_test.cpp
     LIBRARIES vecosim_editor
 )
 target_include_directories(vecosim_editor_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests)

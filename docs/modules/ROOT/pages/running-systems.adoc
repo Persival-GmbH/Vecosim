@@ -109,6 +109,30 @@ It writes into its output folder; a headless run with `--output-dir` writes all 
 
 After a run, menu:File[Traces of the Last Run] lists the traces it wrote, and *Open Trace* in the status bar opens one of them.
 
+[#trace-player]
+== Playing traces
+
+A trace player sends the messages of an OSI trace file on its output, for example a recorded SensorView to a sensor model instead of esmini.
+It plays two formats:
+
+Binary trace (`.osi`)::
+One stream of messages. Its name must follow the OSI trace file naming convention, which gives the message type, for example `_sv_` for SensorView; see xref:trace-file-names.adoc[].
+Multi channel trace (`.mcap`)::
+The OSI multi channel trace format, based on MCAP: one or more OSI channels, uncompressed or compressed with zstd or lz4.
+The player plays one channel: the only OSI channel of the file, or the one whose topic is set as *Channel*.
+The channel's schema gives the message type; other, non-OSI channels are ignored.
+
+How the messages are played:
+
+* The messages are sent unchanged, including their timestamps.
+* The first message is sent at the start time of the run, each later one when the simulation time has advanced by the difference of its timestamp to that of the first message.
+* Without a step size, the player steps at the interval of the trace (the median interval of its first messages), so it sends one message per step.
+  With a shorter step size, a message is sent again until the next is due, as FMUs hold their outputs; with a longer one, messages in between are skipped.
+* A trace without increasing timestamps is played one message per step.
+* After its last message the player has finished: with the end type *First component* the run ends there.
+
+The trace file is opened when the system is loaded, so a missing file, an `.osi` name without message type or an `.mcap` file without a matching OSI channel is reported before the run starts.
+
 == Several streams
 
 The visualizer has one input per stream.

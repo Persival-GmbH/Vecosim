@@ -273,5 +273,17 @@ TEST(SsdValidationIssuesTest, NamesTheSubjectOfEveryCheck) {
     ExpectSubject(issues, "OSMPIn[1] has more than one connection", "view", "OSMPIn[1]", "", 5);
 }
 
+TEST(SsdValidationTest, ATracePlayerOnlyHasTheOutputOsmpOut) {
+    SsdDocument document = ValidDocument();
+    document.components.push_back(Component("player", cosim::NodeKind::kTracePlayer, {{"OSMPOut", PortDirection::kOutput}}));
+    EXPECT_TRUE(Validate(document).empty());
+
+    document.components.back().ports.push_back({"OSMPIn", PortDirection::kInput});
+    EXPECT_TRUE(HasReport(Validate(document), report::Severity::kError, "only has the output \"OSMPOut\""));
+
+    document.components.back().ports.clear();
+    EXPECT_TRUE(HasReport(Validate(document), report::Severity::kWarning, "plays to nobody"));
+}
+
 }  // namespace
 }  // namespace vecosim::ssp

@@ -33,6 +33,10 @@ const fmi::OsmpPort* FindInterfacePort(const fmi::FmuInterface& fmu_interface, c
 // interface not read yet, or a port the interface does not have).
 std::optional<std::string> DeclaredType(const ssp::SsdDocument& document, const InterfaceMap& interfaces, const cosim::PortRef& port) {
     const ssp::SsdComponent* component = FindComponent(document, port.node);
+    if (component != nullptr && component->kind == cosim::NodeKind::kTracePlayer) {
+        const std::optional<osi::OsiMessageType> type = TracePlayerMessageType(*component);
+        return type ? std::optional<std::string>(std::string(osi::ToString(*type))) : std::nullopt;
+    }
     const fmi::FmuInterface* fmu_interface = component == nullptr ? nullptr : InterfaceOf(*component, interfaces);
     const fmi::OsmpPort* declared = fmu_interface == nullptr ? nullptr : FindInterfacePort(*fmu_interface, port.port);
     return declared == nullptr ? std::nullopt : std::optional<std::string>(declared->message_type);
@@ -65,6 +69,8 @@ std::string TypeProblem(const ssp::SsdDocument& document, const InterfaceMap& in
             }
             return (from_type->empty() ? std::string("The output declares no OSI message type") : "The output's message type " + Quoted(*from_type) + " is unknown") +
                    "; the trace writer records OSI messages of a known type.";
+        case cosim::NodeKind::kTracePlayer:
+            return "a trace player has no inputs.";
     }
     return {};
 }
@@ -130,6 +136,9 @@ class SystemChecker {
             has_visualizer = has_visualizer || component.kind == cosim::NodeKind::kVisualizer;
             if (component.kind == cosim::NodeKind::kTraceWriter) {
                 CheckTraceWriter(component);
+            }
+            if (component.kind == cosim::NodeKind::kTracePlayer) {
+                CheckTracePlayer(component);
             }
             if (component.kind != cosim::NodeKind::kFmu) {
                 continue;
@@ -220,6 +229,21 @@ class SystemChecker {
         if (folder == writer.parameters.end() || folder->value.empty()) {
             Add(report::Severity::kError, writer.name, {}, std::string(ssp::kTraceWriterOutputFolder), std::nullopt,
                 "The trace writer " + Quoted(writer.name) + " has no output folder.", "Select the trace writer and choose its output folder in the properties panel.");
+        }
+    }
+
+    void CheckTracePlayer(const ssp::SsdComponent& player) {
+        const bool connected = std::any_of(document_->connections.begin(), document_->connections.end(),
+                                           [&player](const ssp::SsdConnection& connection) { return connection.from.node == player.name; });
+        if (!connected) {
+            Add(report::Severity::kWarning, player.name, std::string(ssp::kTracePlayerOutput), {}, std::nullopt,
+                "The trace player " + Quoted(player.name) + " plays to nobody: its output is not connected.",
+                "Connect its output " + std::string(ssp::kTracePlayerOutput) + " to an input, a trace writer or the visualizer, or remove the trace player.");
+        }
+        // said here, so that Run refuses the system with a hint instead of the engine failing after its start.
+        if (const std::optional<std::string> problem = TraceFileProblem(player)) {
+            Add(report::Severity::kError, player.name, {}, std::string(ssp::kTracePlayerTraceFile), std::nullopt, "The trace player " + Quoted(player.name) + " " + *problem + ".",
+                "Select the trace player and choose an OSI trace file (.osi or .mcap) as its trace_file in the properties panel.");
         }
     }
 

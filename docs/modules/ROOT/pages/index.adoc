@@ -22,6 +22,7 @@ Several streams can be shown at once, for example the ground truth and the outpu
 Trace playback::
 Vecosim opens OSI trace files (`.osi`) with GroundTruth, SensorView or SensorData and plays them frame by frame.
 The trace writer node records any OSI stream of a system as a trace file.
+The trace player node feeds a recorded trace (`.osi` or `.mcap`) into a system, for example a SensorView into a sensor model.
 
 TCP input::
 Vecosim shows an OSI stream that another simulation sends over TCP (ZeroMQ).

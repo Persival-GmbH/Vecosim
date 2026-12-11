@@ -435,12 +435,16 @@ class SsdReader {
         if (type == kVisualizerComponentType) {
             return cosim::NodeKind::kVisualizer;
         }
+        if (type == kTracePlayerComponentType) {
+            return cosim::NodeKind::kTracePlayer;
+        }
         if (type == kSspDefinitionType || type == kSspPackageType) {
             Error("The component " + Quoted(name) + " is a nested system (" + type + "); nested systems are not supported.",
                   "Move the components of the nested system into the top-level system.");
         } else {
-            Error("The component " + Quoted(name) + " has the unsupported type " + Quoted(type) + ".",
-                  "Vecosim runs FMUs (application/x-fmu-sharedlibrary) and its built-in trace writer and visualizer; remove the component or replace it with an FMU.");
+            Error(
+                "The component " + Quoted(name) + " has the unsupported type " + Quoted(type) + ".",
+                "Vecosim runs FMUs (application/x-fmu-sharedlibrary) and its built-in trace player, trace writer and visualizer; remove the component or replace it with an FMU.");
         }
         return std::nullopt;
     }
@@ -658,8 +662,10 @@ class SsdReader {
                 }
             }
         }
-        if (component.kind == cosim::NodeKind::kTraceWriter && std::find(paths.begin(), paths.end(), kTraceWriterOutputFolder) == paths.end()) {
-            paths.emplace_back(kTraceWriterOutputFolder);
+        // A built-in's path parameter is a path even if the annotation does not say so (e.g. edited by hand).
+        const std::string_view built_in_path = BuiltInPathParameter(component.kind);
+        if (!built_in_path.empty() && std::find(paths.begin(), paths.end(), built_in_path) == paths.end()) {
+            paths.emplace_back(built_in_path);
         }
         MarkPathParameters(paths, component);
     }
@@ -668,7 +674,7 @@ class SsdReader {
         for (const std::string& path : paths) {
             const auto parameter = std::find_if(component.parameters.begin(), component.parameters.end(), [&path](const SsdParameter& item) { return item.name == path; });
             if (parameter == component.parameters.end()) {
-                if (component.kind == cosim::NodeKind::kFmu || path != kTraceWriterOutputFolder) {
+                if (path != BuiltInPathParameter(component.kind)) {
                     Warning("The path parameter " + Quoted(path) + " of " + Quoted(component.name) + " has no value and is ignored.",
                             "Set a value for the parameter, or remove it from the component's list of path parameters.");
                 }

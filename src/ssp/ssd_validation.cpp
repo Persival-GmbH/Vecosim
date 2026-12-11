@@ -175,11 +175,18 @@ class Validator {
                 Error({component.name, port.name}, "The trace writer " + name + " has the port " + Quoted(port.name) + "; a trace writer only has the input \"OSMPIn\".",
                       "Remove the port; use one trace writer per recorded stream.");
             }
+            if (component.kind == cosim::NodeKind::kTracePlayer && (port.name != kTracePlayerOutput || port.direction != PortDirection::kOutput)) {
+                Error({component.name, port.name}, "The trace player " + name + " has the port " + Quoted(port.name) + "; a trace player only has the output \"OSMPOut\".",
+                      "Remove the port; use one trace player per played stream.");
+            }
             if (component.kind == cosim::NodeKind::kVisualizer && (!IsVisualizerInput(port.name) || port.direction != PortDirection::kInput)) {
                 Error({component.name, port.name},
                       "The visualizer " + name + " has the port " + Quoted(port.name) + R"(; a visualizer only has inputs "OSMPIn[1]", "OSMPIn[2]" and so on.)",
                       "Remove the port or rename it to the next free OSMPIn[n].");
             }
+        }
+        if (component.kind == cosim::NodeKind::kTracePlayer && port_names.count(std::string(kTracePlayerOutput)) == 0) {
+            Warning({component.name}, "The trace player " + name + " has no output \"OSMPOut\" and plays to nobody.", "Connect the trace player to an input, or remove it.");
         }
         if (component.kind == cosim::NodeKind::kTraceWriter && port_names.count(std::string(kTraceWriterInput)) == 0) {
             Warning({component.name}, "The trace writer " + name + " has no input \"OSMPIn\" and records nothing.", "Connect an output to the trace writer, or remove it.");

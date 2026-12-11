@@ -25,6 +25,7 @@ constexpr char kFirstPrintable = 0x20;
 constexpr std::string_view kDefaultBase = "Component";
 constexpr std::string_view kVisualizerBase = "Visualizer";
 constexpr std::string_view kTraceWriterBase = "TraceWriter";
+constexpr std::string_view kTracePlayerBase = "TracePlayer";
 constexpr std::string_view kRecordPrefix = "Record_";
 
 std::string Quoted(const std::string& text) { return "\"" + text + "\""; }
@@ -237,6 +238,13 @@ ssp::SsdDocument AddBuiltIn(const ssp::SsdDocument& document, const cosim::NodeK
     if (kind == cosim::NodeKind::kTraceWriter) {
         return AddComponent(document, TraceWriter(document, kTraceWriterBase, output_folder), position, size);
     }
+    if (kind == cosim::NodeKind::kTracePlayer) {
+        ssp::SsdComponent player;
+        player.name = UniqueComponentName(document, kTracePlayerBase);
+        player.kind = cosim::NodeKind::kTracePlayer;
+        player.ports.push_back(ssp::SsdPort {std::string(ssp::kTracePlayerOutput), ssp::PortDirection::kOutput, {}});
+        return AddComponent(document, std::move(player), position, size);
+    }
     if (kind != cosim::NodeKind::kVisualizer) {
         throw EditError("An FMU is not a built-in node.", "Add the FMU from its file.");
     }
@@ -402,8 +410,8 @@ ssp::SsdDocument SetPathParameter(const ssp::SsdDocument& document, const std::s
 ssp::SsdDocument SetStepSize(const ssp::SsdDocument& document, const std::string& component, const std::string& text) {
     ssp::SsdDocument edited = document;
     ssp::SsdComponent& target = FindOrThrow(edited, component);
-    if (target.kind != cosim::NodeKind::kFmu) {
-        throw EditError("Built-in nodes have no step size; they run when their input changes.", "Set the step size of the FMU that produces the stream.");
+    if (target.kind != cosim::NodeKind::kFmu && target.kind != cosim::NodeKind::kTracePlayer) {
+        throw EditError("Trace writers and the visualizer have no step size; they run when their input changes.", "Set the step size of the node that produces the stream.");
     }
     std::optional<std::string> step_size;
     // OpenMCx reads a decimal; a fraction such as "1/30" is written as its closest decimal there.
@@ -493,6 +501,28 @@ ssp::SsdDocument SetOutputFolder(const ssp::SsdDocument& document, const std::st
         return ResetParameter(document, writer, name);
     }
     return SetPathParameter(SetParameter(document, writer, name, ssp::ParameterType::kString, folder), writer, name, true);
+}
+
+ssp::SsdDocument SetTraceFile(const ssp::SsdDocument& document, const std::string& player, const std::string& file) {
+    if (FindOrThrow(document, player).kind != cosim::NodeKind::kTracePlayer) {
+        throw EditError(Quoted(player) + " is not a trace player.", "Set the trace file of a trace player.");
+    }
+    const std::string name(ssp::kTracePlayerTraceFile);
+    if (file.empty()) {
+        return ResetParameter(document, player, name);
+    }
+    return SetPathParameter(SetParameter(document, player, name, ssp::ParameterType::kString, file), player, name, true);
+}
+
+ssp::SsdDocument SetTraceChannel(const ssp::SsdDocument& document, const std::string& player, const std::string& channel) {
+    if (FindOrThrow(document, player).kind != cosim::NodeKind::kTracePlayer) {
+        throw EditError(Quoted(player) + " is not a trace player.", "Set the channel of a trace player.");
+    }
+    const std::string name(ssp::kTracePlayerChannel);
+    if (channel.empty()) {
+        return ResetParameter(document, player, name);
+    }
+    return SetParameter(document, player, name, ssp::ParameterType::kString, channel);
 }
 
 std::string DefaultOutputFolder(const std::filesystem::path& ssd) { return (ssd.parent_path() / "output").generic_u8string(); }

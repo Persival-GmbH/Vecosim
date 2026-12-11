@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "cosim/rational.h"
+#include "editor/built_in_interfaces.h"
 
 namespace vecosim::editor {
 
@@ -49,6 +50,8 @@ std::string KindName(const cosim::NodeKind kind) {
             return "Visualizer";
         case cosim::NodeKind::kTraceWriter:
             return "Trace writer";
+        case cosim::NodeKind::kTracePlayer:
+            return "Trace player";
     }
     return "FMU";
 }
@@ -71,11 +74,18 @@ std::string PortMessageType(const ssp::SsdDocument& document, const InterfaceMap
     if (component == nullptr) {
         return {};
     }
+    if (component->kind == cosim::NodeKind::kTracePlayer) {
+        // Known from the name of a binary trace; an MCAP channel is only read when the system runs.
+        const std::optional<osi::OsiMessageType> type = TracePlayerMessageType(*component);
+        return type ? std::string(osi::ToString(*type)) : std::string();
+    }
     if (component->kind != cosim::NodeKind::kFmu) {
-        // A built-in node shows what it receives; the producer is always an FMU output (built-ins have no outputs).
+        // A trace writer or the visualizer shows what it receives from its producer, an FMU or a trace player.
         const cosim::PortRef* producer = ProducerOf(document, port);
         const ssp::SsdComponent* producer_component = producer == nullptr ? nullptr : FindComponent(document, producer->node);
-        return producer_component != nullptr && producer_component->kind == cosim::NodeKind::kFmu ? PortMessageType(document, interfaces, *producer) : std::string();
+        const bool producer_has_outputs =
+            producer_component != nullptr && (producer_component->kind == cosim::NodeKind::kFmu || producer_component->kind == cosim::NodeKind::kTracePlayer);
+        return producer_has_outputs ? PortMessageType(document, interfaces, *producer) : std::string();
     }
     const fmi::FmuInterface* fmu_interface = InterfaceOf(*component, interfaces);
     if (fmu_interface == nullptr) {
@@ -120,7 +130,10 @@ std::vector<PortView> PortViews(const ssp::SsdDocument& document, const ssp::Ssd
 }
 
 std::string RateText(const ssp::SsdComponent& component, const fmi::FmuInterface* fmu_interface) {
-    if (component.kind != cosim::NodeKind::kFmu) {
+    if (component.kind == cosim::NodeKind::kTracePlayer && !component.step_size) {
+        return "rate of the trace";
+    }
+    if (component.kind != cosim::NodeKind::kFmu && component.kind != cosim::NodeKind::kTracePlayer) {
         return "event-driven";
     }
     std::string prefix;

@@ -61,7 +61,16 @@ void AddBuiltIn(QTreeWidgetItem* section, const cosim::NodeKind kind, const QStr
 }  // namespace
 
 QString LibraryPanel::EntryForKind(const cosim::NodeKind kind) {
-    return kBuiltInPrefix + (kind == cosim::NodeKind::kVisualizer ? QStringLiteral("visualizer") : QStringLiteral("trace_writer"));
+    switch (kind) {
+        case cosim::NodeKind::kVisualizer:
+            return kBuiltInPrefix + QStringLiteral("visualizer");
+        case cosim::NodeKind::kTracePlayer:
+            return kBuiltInPrefix + QStringLiteral("trace_player");
+        case cosim::NodeKind::kTraceWriter:
+        case cosim::NodeKind::kFmu:
+            break;
+    }
+    return kBuiltInPrefix + QStringLiteral("trace_writer");
 }
 
 QString LibraryPanel::EntryForFmu(const QString& fmu) { return kFmuPrefix + fmu; }
@@ -72,6 +81,9 @@ std::optional<cosim::NodeKind> LibraryPanel::KindOfEntry(const QString& entry) {
     }
     if (entry == EntryForKind(cosim::NodeKind::kTraceWriter)) {
         return cosim::NodeKind::kTraceWriter;
+    }
+    if (entry == EntryForKind(cosim::NodeKind::kTracePlayer)) {
+        return cosim::NodeKind::kTracePlayer;
     }
     return std::nullopt;
 }
@@ -93,6 +105,7 @@ LibraryPanel::LibraryPanel(QWidget* parent) : QWidget(parent), tree_(new Library
     built_in_ = Section(tree_, tr("Built-in"));
     AddBuiltIn(built_in_, cosim::NodeKind::kVisualizer, tr("Visualizer"));
     AddBuiltIn(built_in_, cosim::NodeKind::kTraceWriter, tr("Trace Writer"));
+    AddBuiltIn(built_in_, cosim::NodeKind::kTracePlayer, tr("Trace Player"));
     bundled_ = Section(tree_, tr("Bundled"));
     recent_ = Section(tree_, tr("Recent FMUs"));
     tree_->expandAll();
