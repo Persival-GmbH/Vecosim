@@ -39,6 +39,7 @@ Vecosim version: ________ Tester: ________ Date: ________
 | 1.17 | Start Vecosim with no recent FMUs; look at the library; add an FMU | "FMUs you add appear here" is shown greyed under Recent FMUs and cannot be dragged or double-clicked; it disappears once the FMU is listed | [ ] | [ ] |
 | 1.18 | Click the canvas background, then a node, then a connection | The labels of the properties panel have one width and the fields line up in all three views; the system view has no Status row | [ ] | [ ] |
 | 1.16 | Press Check Configuration in the toolbar with a system that has an unconnected input | A native window titled "Check Configuration" lists the problem with where it is and how to fix it | [ ] | [ ] |
+| 1.19 | Add a Trace Player from the library, choose the trace file with Browse... (the dialog offers `.osi` and `.mcap` files), connect it to a sensor model or the visualizer, and run | The file dialog filters OSI traces; the 3D view shows the played stream; the run ends after the last message with the end type First component | [ ] | [ ] |
 
 ## 2. Keyboard (real keyboard, also a non-US layout such as German)
 

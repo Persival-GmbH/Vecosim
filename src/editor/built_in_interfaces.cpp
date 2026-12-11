@@ -3,12 +3,17 @@
 
 #include "editor/built_in_interfaces.h"
 
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 
 #include "osi/osi_message_type.h"
+#include "osi/trace_file_name.h"
 #include "ssp/ssd_document.h"
 
 namespace vecosim::editor {
@@ -23,6 +28,22 @@ fmi::OsmpPort Input(std::string name) {
 }
 
 // Built-ins are part of Vecosim: nothing to load, so they count as available on every platform.
+fmi::ParameterInfo StringParameter(std::string name, std::string description, const bool looks_like_path) {
+    fmi::ParameterInfo parameter;
+    parameter.name = std::move(name);
+    parameter.type = fmi::VariableType::kString;
+    parameter.variability = fmi::Variability::kFixed;
+    parameter.description = std::move(description);
+    parameter.looks_like_path = looks_like_path;
+    return parameter;
+}
+
+std::string LowerExtension(const std::filesystem::path& path) {
+    std::string extension = path.extension().u8string();
+    std::transform(extension.begin(), extension.end(), extension.begin(), [](const unsigned char character) { return static_cast<char>(std::tolower(character)); });
+    return extension;
+}
+
 fmi::FmuInterface BuiltIn(std::string model_name, std::string description) {
     fmi::FmuInterface built_in;
     built_in.model_name = std::move(model_name);
@@ -58,8 +79,23 @@ fmi::FmuInterface VisualizerInterface(const std::size_t input_count) {
     return visualizer;
 }
 
+fmi::FmuInterface TracePlayerInterface() {
+    fmi::FmuInterface trace_player = BuiltIn("Trace Player", "Plays the messages of an OSI trace file (.osi or .mcap).");
+    fmi::OsmpPort output;
+    output.name = std::string(ssp::kTracePlayerOutput);
+    output.kind = fmi::OsmpPortKind::kOutput;
+    trace_player.ports.push_back(std::move(output));
+    trace_player.parameters.push_back(
+        StringParameter(std::string(ssp::kTracePlayerTraceFile), "OSI trace file to play: a binary trace (.osi) or a multi channel trace (.mcap).", true));
+    trace_player.parameters.push_back(
+        StringParameter(std::string(ssp::kTracePlayerChannel), "Channel (topic) of an .mcap trace to play; empty: the only OSI channel of the file.", false));
+    return trace_player;
+}
+
 fmi::FmuInterface BuiltInInterface(const cosim::NodeKind kind, const std::size_t visualizer_inputs) {
     switch (kind) {
+        case cosim::NodeKind::kTracePlayer:
+            return TracePlayerInterface();
         case cosim::NodeKind::kTraceWriter:
             return TraceWriterInterface();
         case cosim::NodeKind::kVisualizer:
@@ -77,10 +113,45 @@ bool AcceptsMessageType(const cosim::NodeKind kind, const std::string_view messa
             return type.has_value();
         case cosim::NodeKind::kVisualizer:
             return type == osi::OsiMessageType::kGroundTruth || type == osi::OsiMessageType::kSensorView || type == osi::OsiMessageType::kSensorData;
+        case cosim::NodeKind::kTracePlayer:  // no inputs
         case cosim::NodeKind::kFmu:
             break;
     }
     return false;
+}
+
+std::string TraceFileOf(const ssp::SsdComponent& player) {
+    const auto found =
+        std::find_if(player.parameters.begin(), player.parameters.end(), [](const ssp::SsdParameter& parameter) { return parameter.name == ssp::kTracePlayerTraceFile; });
+    return found == player.parameters.end() ? std::string() : found->value;
+}
+
+std::optional<osi::OsiMessageType> TracePlayerMessageType(const ssp::SsdComponent& player) {
+    const std::filesystem::path path = std::filesystem::u8path(TraceFileOf(player));
+    if (LowerExtension(path) != ".osi") {
+        return std::nullopt;
+    }
+    return osi::MessageTypeFromTraceFileName(path);
+}
+
+std::optional<std::string> TraceFileProblem(const ssp::SsdComponent& player) {
+    const std::string file = TraceFileOf(player);
+    if (file.empty()) {
+        return "has no trace file";
+    }
+    const std::filesystem::path path = std::filesystem::u8path(file);
+    const std::string extension = LowerExtension(path);
+    if (extension != ".osi" && extension != ".mcap") {
+        return "plays " + path.filename().u8string() + ", which is no binary (.osi) or multi channel (.mcap) OSI trace file";
+    }
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(path, error)) {
+        return "plays " + file + ", which does not exist";
+    }
+    if (extension == ".osi" && !osi::MessageTypeFromTraceFileName(path)) {
+        return "plays " + path.filename().u8string() + ", whose name does not say which OSI messages it holds (OSI trace file naming convention, e.g. ..._sv_...osi)";
+    }
+    return std::nullopt;
 }
 
 }  // namespace vecosim::editor

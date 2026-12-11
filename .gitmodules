@@ -41,3 +41,9 @@
 	path = lib/esmini
 	url = https://github.com/esmini/esmini.git
 	branch = dev
+[submodule "lib/zstd"]
+	path = lib/zstd
+	url = https://github.com/facebook/zstd.git
+[submodule "lib/lz4"]
+	path = lib/lz4
+	url = https://github.com/lz4/lz4.git

@@ -83,6 +83,8 @@ OrchestrationTab::OrchestrationTab(std::shared_ptr<report::Reporter> reporter, Q
                   return QFileDialog::getExistingDirectory(this, title, start);
               case PathKind::kFmu:
                   return QFileDialog::getOpenFileName(this, title, start, tr("FMUs (*.fmu)"));
+              case PathKind::kTrace:
+                  return QFileDialog::getOpenFileName(this, title, start, tr("OSI traces (*.osi *.mcap)"));
               case PathKind::kFile:
                   break;
           }
@@ -310,7 +312,12 @@ bool OrchestrationTab::AddBuiltIn(const cosim::NodeKind kind, const QPointF& sce
     const editor::CanvasPoint position = mapping_.ToDocument(editor::CanvasPoint {free.x(), free.y()});
     const editor::CanvasSize size = mapping_.ToDocument(editor::kDefaultNodeSize);
     const std::string output_folder = kind == cosim::NodeKind::kTraceWriter ? OutputFolder() : std::string();
-    const QString label = kind == cosim::NodeKind::kVisualizer ? tr("Add Visualizer") : tr("Add Trace Writer");
+    QString label = tr("Add Trace Writer");
+    if (kind == cosim::NodeKind::kVisualizer) {
+        label = tr("Add Visualizer");
+    } else if (kind == cosim::NodeKind::kTracePlayer) {
+        label = tr("Add Trace Player");
+    }
     if (!ApplyGeometryEdit([&](const ssp::SsdDocument& document) { return editor::AddBuiltIn(document, kind, position, size, output_folder); }, label)) {
         return false;
     }

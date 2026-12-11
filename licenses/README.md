@@ -30,6 +30,8 @@ Each text is copied unchanged from the component's source:
 | `cppzmq.txt` | `lib/cppzmq/LICENSE` |
 | `miniz.txt` | `lib/miniz/LICENSE` |
 | `pugixml.txt` | `lib/pugixml/LICENSE.md` |
+| `zstd-1.5.7.txt` | `lib/zstd/LICENSE` (Zstandard 1.5.7, used under its BSD license; the library is dual-licensed with GPL-2.0) |
+| `lz4.txt` | `lib/lz4/lib/LICENSE` (the BSD-2-Clause license of the LZ4 library, which Vecosim compiles; the command line tools are GPL and not used) |
 | `openmaterial-3d.txt` | `LICENSE` of OpenMATERIAL-3D, tag v1.1.0 (https://github.com/asam-ev/OpenMATERIAL-3D); covers the schemas in `src/assets/schemas` (1.0.0 and 1.1.0; the 1.0.0 material schema with one spelling change in a description) |
 | `fmi-standard.txt` | `LICENSE.txt` of fmi-standard, tag v2.0.5 (https://github.com/modelica/fmi-standard); its first part, BSD-2-Clause, covers the headers in `lib/fmi/2.0`, the rest is the CC-BY-SA-4.0 license of the specification documents |
 | `icu.txt` | `icu4c/LICENSE` of ICU, tag release-73-2 (https://github.com/unicode-org/icu); ICU 73.2 ships with Qt's Linux libraries |

@@ -132,6 +132,15 @@ OsiMessageType TraceReader::MessageType() const { return type_; }
 bool TraceReader::HasTruncatedTail() const { return truncated_tail_; }
 
 osi3::SensorData TraceReader::ReadFrame(const std::size_t index) {
+    const std::string buffer = ReadMessage(index);
+    auto sensor_data = ParseNormalized(buffer.data(), buffer.size(), type_);
+    if (!sensor_data) {
+        throw TraceError("Frame " + std::to_string(index) + " of " + path_.string() + " is not a valid " + std::string(ToString(type_)) + " message");
+    }
+    return std::move(*sensor_data);
+}
+
+std::string TraceReader::ReadMessage(const std::size_t index) {
     const FrameLocation& location = frames_.at(index);
     std::string buffer;
     try {
@@ -145,11 +154,7 @@ osi3::SensorData TraceReader::ReadFrame(const std::size_t index) {
     if (!file_) {
         throw TraceError("Cannot read frame " + std::to_string(index) + " of " + path_.string());
     }
-    auto sensor_data = ParseNormalized(buffer.data(), buffer.size(), type_);
-    if (!sensor_data) {
-        throw TraceError("Frame " + std::to_string(index) + " of " + path_.string() + " is not a valid " + std::string(ToString(type_)) + " message");
-    }
-    return std::move(*sensor_data);
+    return buffer;
 }
 
 MessageHeader TraceReader::ReadHeader(const std::size_t index) {

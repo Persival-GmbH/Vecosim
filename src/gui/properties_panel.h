@@ -200,6 +200,7 @@ class PropertiesPanel : public QWidget {
     void AddFmuRows(const ssp::SsdDocument& document, const ssp::SsdComponent& component, const std::optional<editor::InterfaceResult>& result);
     void AddStepSize(const ssp::SsdComponent& component, const fmi::FmuInterface* fmu_interface);
     void AddTraceWriterRows(const ssp::SsdDocument& document, const ssp::SsdComponent& writer);
+    void AddTracePlayerRows(const ssp::SsdDocument& document, const ssp::SsdComponent& player);
     void AddVisualizerRows(const ssp::SsdDocument& document, const ssp::SsdComponent& visualizer, const editor::InterfaceMap& interfaces);
     void ShowParameters(const ssp::SsdComponent& component, const fmi::FmuInterface* fmu_interface);
     void ShowVisualizerInputs(const ssp::SsdDocument& document, const ssp::SsdComponent& visualizer, const editor::InterfaceMap& interfaces);

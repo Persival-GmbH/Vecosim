@@ -417,6 +417,7 @@ std::optional<cosim::PortRef> SystemScene::BodyTarget(const ConnectionDrag& drag
             return cosim::PortRef {component->name, editor::FreeVisualizerInput(*component)};
         case cosim::NodeKind::kTraceWriter:
             return cosim::PortRef {component->name, std::string(ssp::kTraceWriterInput)};
+        case cosim::NodeKind::kTracePlayer:  // no inputs
         case cosim::NodeKind::kFmu:
             break;
     }

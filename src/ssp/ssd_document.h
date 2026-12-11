@@ -34,14 +34,24 @@ inline constexpr std::string_view kFmuComponentType = "application/x-fmu-sharedl
 inline constexpr std::string_view kTraceWriterComponentType = "application/x-vecosim-trace-writer";
 /// Component type of the built-in visualizer.
 inline constexpr std::string_view kVisualizerComponentType = "application/x-vecosim-visualizer";
+/// Component type of the built-in trace player.
+inline constexpr std::string_view kTracePlayerComponentType = "application/x-vecosim-trace-player";
 /// Component source of the built-in trace writer: a URN, so other tools do not look for a file.
 inline constexpr std::string_view kTraceWriterSource = "urn:de.persival.vecosim:trace-writer";
 /// Component source of the built-in visualizer.
 inline constexpr std::string_view kVisualizerSource = "urn:de.persival.vecosim:visualizer";
+/// Component source of the built-in trace player.
+inline constexpr std::string_view kTracePlayerSource = "urn:de.persival.vecosim:trace-player";
 /// The only input of a trace writer: each recorded stream has its own trace writer.
 inline constexpr std::string_view kTraceWriterInput = "OSMPIn";
 /// The trace writer parameter that is always a path.
 inline constexpr std::string_view kTraceWriterOutputFolder = "output_folder";
+/// The only output of a trace player: each played stream has its own trace player.
+inline constexpr std::string_view kTracePlayerOutput = "OSMPOut";
+/// The trace player parameter with the trace file to play (.osi or .mcap); always a path.
+inline constexpr std::string_view kTracePlayerTraceFile = "trace_file";
+/// The trace player parameter with the channel (topic) of an MCAP file to play; empty: the only OSI channel.
+inline constexpr std::string_view kTracePlayerChannel = "channel";
 /// Name the writer gives an `ssv:ParameterSet` that has none of another tool; not kept as foreign content when read.
 inline constexpr std::string_view kDefaultParameterSetName = "parameters";
 
@@ -262,10 +272,17 @@ std::string_view ComponentType(cosim::NodeKind kind);
 
 /**
  * @brief Returns the component source of a built-in node kind.
- * @param kind kTraceWriter or kVisualizer.
+ * @param kind kTraceWriter, kVisualizer or kTracePlayer.
  * @return The URN; empty for kFmu.
  */
 std::string_view BuiltInSource(cosim::NodeKind kind);
+
+/**
+ * @brief Returns the parameter of a built-in node kind that is always a path.
+ * @param kind The node kind.
+ * @return kTraceWriterOutputFolder, kTracePlayerTraceFile, or empty for kFmu and kVisualizer.
+ */
+std::string_view BuiltInPathParameter(cosim::NodeKind kind);
 
 /**
  * @brief Returns the text of an end type in Vecosim's annotation.

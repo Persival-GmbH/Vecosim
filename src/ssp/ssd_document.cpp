@@ -70,6 +70,8 @@ std::string_view ComponentType(const cosim::NodeKind kind) {
             return kTraceWriterComponentType;
         case cosim::NodeKind::kVisualizer:
             return kVisualizerComponentType;
+        case cosim::NodeKind::kTracePlayer:
+            return kTracePlayerComponentType;
         case cosim::NodeKind::kFmu:
             break;
     }
@@ -82,6 +84,21 @@ std::string_view BuiltInSource(const cosim::NodeKind kind) {
             return kTraceWriterSource;
         case cosim::NodeKind::kVisualizer:
             return kVisualizerSource;
+        case cosim::NodeKind::kTracePlayer:
+            return kTracePlayerSource;
+        case cosim::NodeKind::kFmu:
+            break;
+    }
+    return {};
+}
+
+std::string_view BuiltInPathParameter(const cosim::NodeKind kind) {
+    switch (kind) {
+        case cosim::NodeKind::kTraceWriter:
+            return kTraceWriterOutputFolder;
+        case cosim::NodeKind::kTracePlayer:
+            return kTracePlayerTraceFile;
+        case cosim::NodeKind::kVisualizer:
         case cosim::NodeKind::kFmu:
             break;
     }

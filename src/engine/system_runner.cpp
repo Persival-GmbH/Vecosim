@@ -19,6 +19,8 @@
 #include "cosim/execution_plan.h"
 #include "engine/fmu_node.h"
 #include "engine/run_directory.h"
+#include "engine/trace_player_node.h"
+#include "engine/trace_source.h"
 #include "engine/trace_writer_node.h"
 #include "engine/visualizer_node.h"
 #include "fmi/fmu.h"
@@ -113,6 +115,8 @@ class SystemRunner::Loader {
             const cosim::NodeModel& model = system_->nodes[index];
             if (model.kind == cosim::NodeKind::kFmu) {
                 LoadFmu(index, model);
+            } else if (model.kind == cosim::NodeKind::kTracePlayer) {
+                LoadTracePlayer(index, model);
             } else if (model.kind == cosim::NodeKind::kVisualizer) {
                 if (runner_->options_.headless || !runner_->options_.visualizer_sink) {
                     slots_[index].skipped = true;
@@ -128,6 +132,7 @@ class SystemRunner::Loader {
         CreateTraceWriters();
         CreateVisualizer();
         ReportUnconnectedInputs();
+        ReportUnconnectedPlayers();
         if (errors_ > 0) {
             ThrowSummary();
         }
@@ -195,6 +200,31 @@ class SystemRunner::Loader {
             Submit(error.Report());
         } catch (const std::exception& error) {
             Error(model.name, std::string("The FMU cannot be loaded: ") + error.what(), "Check the FMU file " + model.source.u8string() + ".");
+        }
+    }
+
+    // A trace player is opened while loading, so that a missing or unreadable trace is reported before the run.
+    void LoadTracePlayer(const std::size_t index, const cosim::NodeModel& model) {
+        Slot& slot = slots_[index];
+        slot.failed = true;
+        const std::optional<std::string> trace_file = StringParameter(model, ssp::kTracePlayerTraceFile);
+        if (!trace_file || trace_file->empty()) {
+            Error(model.name, "The trace player has no trace file.", "Set its parameter trace_file to an OSI trace file (.osi or .mcap).");
+            return;
+        }
+        const std::filesystem::path path = std::filesystem::u8path(*trace_file);
+        try {
+            std::unique_ptr<TraceSource> source = OpenTraceSource(path, StringParameter(model, ssp::kTracePlayerChannel).value_or(""));
+            fmi::OsmpPort output;
+            output.name = std::string(ssp::kTracePlayerOutput);
+            output.kind = fmi::OsmpPortKind::kOutput;
+            output.message_type = std::string(osi::ToString(source->MessageType()));
+            output.osi_version = source->OsiVersion();
+            slot.node = std::make_unique<TracePlayerNode>(model.name, std::move(source), model.step_size, *runner_->reporter_);
+            slot.ports = {std::move(output)};
+            slot.failed = false;
+        } catch (const std::exception& error) {
+            Error(model.name, std::string("The trace file cannot be played: ") + error.what(), "Check the trace player's parameters trace_file and channel.");
         }
     }
 
@@ -298,7 +328,15 @@ class SystemRunner::Loader {
             return;  // skipped visualizer, or an FMU whose problems have been reported
         }
         const cosim::NodeKind producer_kind = system_->nodes[*from].kind;
-        const std::optional<std::size_t> output = producer_kind == cosim::NodeKind::kFmu ? FindPort(producer, connection.from.port, fmi::OsmpPortKind::kOutput) : std::nullopt;
+        const bool has_outputs = producer_kind == cosim::NodeKind::kFmu || producer_kind == cosim::NodeKind::kTracePlayer;
+        const std::optional<std::size_t> output = has_outputs ? FindPort(producer, connection.from.port, fmi::OsmpPortKind::kOutput) : std::nullopt;
+        if (!output && producer_kind == cosim::NodeKind::kTracePlayer) {
+            Error(connection.from.node,
+                  "The connection " + description + " starts at " + Quoted(connection.from.port) + ", but a trace player only has the output " +
+                      Quoted(std::string(ssp::kTracePlayerOutput)) + ".",
+                  "Connect the trace player's output OSMPOut.");
+            return;
+        }
         if (!output) {
             Error(connection.from.node,
                   "The connection " + description + " starts at " + Quoted(connection.from.port) + ", which is not an OSMP output of " + connection.from.node + ".",
@@ -323,6 +361,11 @@ class SystemRunner::Loader {
             } else {
                 consumer.producer = source;
             }
+            return;
+        }
+        if (system_->nodes[*to].kind == cosim::NodeKind::kTracePlayer) {
+            Error(connection.to.node, "The connection " + description + " ends at the trace player " + connection.to.node + ", which has no inputs.",
+                  "Remove the connection; a trace player only sends messages.");
             return;
         }
         const std::optional<std::size_t> input = FindPort(consumer, connection.to.port, fmi::OsmpPortKind::kInput);
@@ -478,6 +521,19 @@ class SystemRunner::Loader {
                     Submit({report::Severity::kWarning, system_->nodes[index].name, "The input " + inputs[input].name + " is not connected; the FMU receives no messages there.",
                             "Connect an output to it, unless the FMU works without this input."});
                 }
+            }
+        }
+    }
+
+    void ReportUnconnectedPlayers() {
+        for (std::size_t index = 0; index < slots_.size(); ++index) {
+            if (!slots_[index].node || system_->nodes[index].kind != cosim::NodeKind::kTracePlayer) {
+                continue;
+            }
+            const bool connected = std::any_of(connections_.begin(), connections_.end(), [index](const ResolvedConnection& connection) { return connection.from.node == index; });
+            if (!connected) {
+                Submit({report::Severity::kWarning, system_->nodes[index].name, "The trace player is not connected; it plays its trace to nobody.",
+                        "Connect its output OSMPOut to an input, a trace writer or the visualizer."});
             }
         }
     }

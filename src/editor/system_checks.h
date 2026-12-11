@@ -62,10 +62,11 @@ ConnectCheck CanConnect(const ssp::SsdDocument& document, const InterfaceMap& in
  *
  * - Error: a connection whose message types do not fit (rules of CanConnect()); a connected port that the FMU does not
  *   have (any longer); a parameter whose type differs from the FMU's variable (Integer may set an Enumeration); more
- *   than one component of an FMU that can be instantiated only once per process.
+ *   than one component of an FMU that can be instantiated only once per process; a trace player whose trace file is
+ *   not set, does not exist, is no `.osi` or `.mcap` file, or is an `.osi` file whose name does not name its type.
  * - Warning: an FMU input without connection (the FMU receives empty input); an unconnected port that the FMU
  *   does not have; a parameter the FMU does not list (it may still be a settable input variable); a trace writer
- *   whose input is not connected (it records nothing).
+ *   whose input is not connected (it records nothing); a trace player whose output is not connected.
  * - Info: no visualizer (a run shows nothing).
  *
  * FMUs whose interface is missing contribute nothing, and ports and parameters of an FMU whose interface has an Error

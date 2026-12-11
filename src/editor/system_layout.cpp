@@ -90,6 +90,8 @@ std::map<std::string, int> LayoutColumns(const ssp::SsdDocument& document) {
     for (const auto& component : document.components) {
         columns[component.name] = 0;
     }
+    // FMUs and trace players are stepped and can feed each other; trace writers and the visualizer only receive.
+    const auto is_stepped = [](const std::optional<cosim::NodeKind> kind) { return kind == cosim::NodeKind::kFmu || kind == cosim::NodeKind::kTracePlayer; };
     const auto kind_of = [&document](const std::string& name) {
         const auto found = std::find_if(document.components.begin(), document.components.end(), [&name](const ssp::SsdComponent& component) { return component.name == name; });
         return found == document.components.end() ? std::optional<cosim::NodeKind>() : found->kind;
@@ -100,7 +102,7 @@ std::map<std::string, int> LayoutColumns(const ssp::SsdDocument& document) {
     for (int round = 0; round < limit; ++round) {
         bool changed = false;
         for (const auto& connection : document.connections) {
-            if (kind_of(connection.from.node) != cosim::NodeKind::kFmu || kind_of(connection.to.node) != cosim::NodeKind::kFmu || connection.from.node == connection.to.node) {
+            if (!is_stepped(kind_of(connection.from.node)) || !is_stepped(kind_of(connection.to.node)) || connection.from.node == connection.to.node) {
                 continue;
             }
             const int candidate = columns[connection.from.node] + 1;
@@ -115,12 +117,12 @@ std::map<std::string, int> LayoutColumns(const ssp::SsdDocument& document) {
     }
     int last_fmu_column = -1;
     for (const auto& component : document.components) {
-        if (component.kind == cosim::NodeKind::kFmu) {
+        if (is_stepped(component.kind)) {
             last_fmu_column = std::max(last_fmu_column, columns[component.name]);
         }
     }
     for (const auto& component : document.components) {
-        if (component.kind != cosim::NodeKind::kFmu) {
+        if (!is_stepped(component.kind)) {
             columns[component.name] = last_fmu_column + 1;
         }
     }

@@ -425,6 +425,37 @@ class PropertiesEditingTest : public QObject {
         QCOMPARE(Parameter(*tab_->Document(), "TraceWriter", "output_folder")->value, browsed.generic_u8string());
     }
 
+    void ATracePlayerOfANewSystemNeedsATraceFileChosenWithBrowse() {
+        // Without a trace file the system has an Error that blocks Run; Browse asks for a trace, not any file.
+        QVERIFY(AddUntitledTracePlayer());
+        QVERIFY(HasProblem(tab_->Problems(), "has no trace file"));
+        const std::filesystem::path trace = temp_->Path() / "drive.mcap";
+        std::ofstream(trace) << "mcap";
+        tab_->SetPathAsker([trace](PathKind kind, const QString&, const QString&) { return kind == PathKind::kTrace ? Path(trace) : QString(); });
+        auto* browse = tab_->Properties()->findChild<QPushButton*>(QStringLiteral("browse_trace_file"));
+        QVERIFY(browse != nullptr);
+
+        QTest::mouseClick(browse, Qt::LeftButton);
+
+        QTRY_VERIFY(Parameter(*tab_->Document(), "TracePlayer", "trace_file") != nullptr);
+        const ssp::SsdParameter* file = Parameter(*tab_->Document(), "TracePlayer", "trace_file");
+        QVERIFY(file->is_path);
+        QCOMPARE(file->value, trace.generic_u8string());
+        QTRY_VERIFY(!HasProblem(tab_->Problems(), "has no trace file"));
+    }
+
+    void ATracePlayerTakesAChannelAndAStepSize() {
+        QVERIFY(AddUntitledTracePlayer());
+        QCOMPARE(tab_->Properties()->Field(QStringLiteral("step_size"))->placeholderText(), QStringLiteral("Rate of the trace"));
+
+        QVERIFY(Enter(QStringLiteral("channel"), QStringLiteral("Esmini.OSMPSensorViewOut")));
+        QVERIFY(Enter(QStringLiteral("step_size"), QStringLiteral("1/30")));
+
+        QTRY_VERIFY(Parameter(*tab_->Document(), "TracePlayer", "channel") != nullptr);
+        QCOMPARE(Parameter(*tab_->Document(), "TracePlayer", "channel")->value, std::string("Esmini.OSMPSensorViewOut"));
+        QTRY_COMPARE(editor::FindComponent(*tab_->Document(), "TracePlayer")->step_size, std::optional<std::string>("1/30"));
+    }
+
     void RecordAddsConnectedTraceWriters() {
         // Ordinary trace writer nodes, writing to the system folder's "output".
         QVERIFY(OpenAndShow());
@@ -597,6 +628,14 @@ class PropertiesEditingTest : public QObject {
     }
 
     // An untitled system with a trace writer, which is selected.
+    bool AddUntitledTracePlayer() {
+        if (!tab_->NewSystem()) {
+            return false;
+        }
+        tab_->show();
+        return QTest::qWaitForWindowExposed(tab_.get()) && tab_->AddBuiltIn(cosim::NodeKind::kTracePlayer, QPointF());
+    }
+
     bool AddUntitledTraceWriter() {
         if (!tab_->NewSystem()) {
             return false;

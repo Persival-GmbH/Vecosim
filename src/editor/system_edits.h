@@ -86,10 +86,11 @@ ssp::SsdDocument AddFmu(const ssp::SsdDocument& document, const std::string& fmu
                         const CanvasSize& size = kDefaultNodeSize);
 
 /**
- * @brief Adds a built-in node: a visualizer without inputs ("Visualizer"; inputs come with connections) or a trace
- * writer ("TraceWriter") with the input "OSMPIn" and the output folder.
+ * @brief Adds a built-in node: a visualizer without inputs ("Visualizer"; inputs come with connections), a trace
+ * writer ("TraceWriter") with the input "OSMPIn" and the output folder, or a trace player ("TracePlayer") with the
+ * output "OSMPOut" and no trace file yet.
  * @param document The system.
- * @param kind kVisualizer or kTraceWriter.
+ * @param kind kVisualizer, kTraceWriter or kTracePlayer (a trace player without a trace file, "TracePlayer").
  * @param position Top-left corner on the canvas.
  * @param size Drawn size of the node.
  * @param output_folder Trace writer only: absolute output folder (e.g. the system folder's "output"); empty sets none.
@@ -212,10 +213,11 @@ ssp::SsdDocument SetPathParameter(const ssp::SsdDocument& document, const std::s
  * (ssp::SetOpenMcxStepSize(); a fraction is written there as a decimal, ssp::FormatDecimal()). An empty step size
  * removes OpenMCx's as well; on reading, OpenMCx's common step size then applies again, if the file has one.
  * @param document The system.
- * @param component The FMU component.
- * @param text Seconds as a decimal or a fraction, e.g. "0.1" or "1/30"; empty for the FMU's default.
+ * @param component The FMU or trace player component.
+ * @param text Seconds as a decimal or a fraction, e.g. "0.1" or "1/30"; empty for the FMU's default, or the rate of
+ *        the trace for a trace player.
  * @return The edited system.
- * @throws EditError for an unknown or built-in component, or a text that is not a positive number.
+ * @throws EditError for an unknown component, a trace writer or visualizer, or a text that is not a positive number.
  */
 ssp::SsdDocument SetStepSize(const ssp::SsdDocument& document, const std::string& component, const std::string& text);
 
@@ -280,6 +282,26 @@ ssp::SsdDocument RecordVisualizedStreams(const ssp::SsdDocument& document, const
  * @throws EditError for an unknown component, one that is not a trace writer, or a folder with control characters.
  */
 ssp::SsdDocument SetOutputFolder(const ssp::SsdDocument& document, const std::string& writer, const std::string& folder);
+
+/**
+ * @brief Sets the trace file of a trace player, a path parameter saved relative to the system file.
+ * @param document The system.
+ * @param player The trace player.
+ * @param file Absolute trace file (generic format); empty removes it, which leaves the trace player without a file.
+ * @return The edited system.
+ * @throws EditError for an unknown component, one that is not a trace player, or a path with control characters.
+ */
+ssp::SsdDocument SetTraceFile(const ssp::SsdDocument& document, const std::string& player, const std::string& file);
+
+/**
+ * @brief Sets the channel (topic) of an MCAP trace that a trace player plays.
+ * @param document The system.
+ * @param player The trace player.
+ * @param channel The topic; empty removes it, so the only OSI channel of the file is played.
+ * @return The edited system.
+ * @throws EditError for an unknown component, one that is not a trace player, or a channel with control characters.
+ */
+ssp::SsdDocument SetTraceChannel(const ssp::SsdDocument& document, const std::string& player, const std::string& channel);
 
 /**
  * @brief Returns the default output folder of the trace writers of a saved system: the folder "output" next to

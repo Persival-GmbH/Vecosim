@@ -54,6 +54,7 @@ vecosim_add_gtest(vecosim_core_tests
         data/data_model_test.cpp
         osi/arena_message_test.cpp
         osi/host_vehicle_test.cpp
+        osi/mcap_file_test.cpp
         osi/message_arena_pool_test.cpp
         osi/message_header_test.cpp
         osi/osi_normalization_test.cpp

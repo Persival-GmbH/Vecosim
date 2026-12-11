@@ -27,6 +27,7 @@ enum class PathKind : std::uint8_t {
     kFile,    ///< Any existing file.
     kFolder,  ///< A folder.
     kFmu,     ///< An `.fmu` file.
+    kTrace,   ///< An OSI trace file to play: `.osi` or `.mcap`.
 };
 
 /**

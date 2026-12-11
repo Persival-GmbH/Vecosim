@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "osi_sensordata.pb.h"
@@ -61,6 +62,15 @@ class TraceReader {
      * @throws TraceError if the frame cannot be read or parsed.
      */
     osi3::SensorData ReadFrame(std::size_t index);
+
+    /**
+     * @brief Reads one frame as it is stored, without parsing it.
+     * @param index Frame index, starting at 0.
+     * @return The serialized message.
+     * @throws std::out_of_range if the index is not below FrameCount().
+     * @throws TraceError if the frame cannot be read.
+     */
+    std::string ReadMessage(std::size_t index);
 
     /**
      * @brief Reads only the version and timestamp of one frame, see ScanMessageHeader().
