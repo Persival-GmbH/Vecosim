@@ -229,6 +229,7 @@ std::shared_ptr<const ModelData> AssetLoader::LoadAsset(const std::filesystem::p
         return nullptr;
     }
     model->gltf = std::move(*gltf.model);
+    model->compressed_images = std::move(gltf.compressed_images);
     model->open_materials = open_materials_->Resolve(model->gltf, model->material_mapping, mapping_file);
     model->wheel_nodes = FindWheelNodes(model->gltf);
     std::vector<std::string> skin_warnings;

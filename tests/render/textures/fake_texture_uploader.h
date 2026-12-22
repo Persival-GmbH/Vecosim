@@ -27,10 +27,21 @@ class FakeTextureUploader final : public TextureUploader {
         return next_name_++;
     }
 
+    GLuint CreateCompressedTexture(const texture::CompressedTexture& texture, const TextureSampling& sampling) override {
+        if (fail_uploads || fail_compressed_uploads) {
+            return 0;
+        }
+        compressed_widths.push_back(texture.levels.empty() ? 0 : texture.levels.front().width);
+        samplings.push_back(sampling);
+        return next_name_++;
+    }
+
     void DeleteTexture(const GLuint texture) override { deleted.push_back(texture); }
 
     bool fail_uploads = false;               ///< True to make every upload fail.
-    std::vector<int> uploaded_widths;        ///< Width of every uploaded image, in upload order.
+    bool fail_compressed_uploads = false;    ///< True to make every compressed upload fail.
+    std::vector<int> uploaded_widths;        ///< Width of every image uploaded from decoded pixels, in upload order.
+    std::vector<int> compressed_widths;      ///< Width of every compressed texture uploaded, in upload order.
     std::vector<TextureSampling> samplings;  ///< Sampling of every upload.
     std::vector<GLuint> deleted;             ///< Deleted texture names.
 

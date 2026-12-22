@@ -29,6 +29,7 @@
 #include "assets/wheel_nodes.h"
 #include "report/reporter.h"
 #include "scene/scene_builder.h"
+#include "texture/block_compression.h"
 
 namespace vecosim::assets {
 
@@ -44,11 +45,12 @@ enum class ModelOrigin : std::uint8_t {
  * @brief A loaded model, ready for upload to the GPU. Immutable and shared between all objects that use it.
  *
  * The glTF model is in the glTF frame (y up); GltfToOsiMatrix() maps it onto the OSI object frame. Images are
- * decoded to RGBA (see LoadGltfFile()).
+ * decoded to RGBA, and 8-bit images are block-compressed into compressed_images instead (see LoadGltfFile()).
  */
 struct ModelData {
     ObjectGeometry geometry = ObjectGeometry::kAsset;     ///< kAsset or kBasePolygon.
     tinygltf::Model gltf;                                 ///< The model in the glTF frame.
+    texture::CompressedImages compressed_images;          ///< Compressed texture of each glTF image, see GltfLoadResult.
     scene::Bounds bounds;                                 ///< Bounding box in the OSI object frame, relative to the model origin.
     ModelOrigin origin = ModelOrigin::kGroundCenter;      ///< Where the model origin lies.
     std::filesystem::path asset_file;                     ///< The `.xoma` file; empty for base polygons.

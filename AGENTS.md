@@ -43,6 +43,7 @@ and isolate platform-specific code.
 | `src/data/` | Multi-stream data model: streams, the ground-truth source, live frames and the frame set to draw with the ages of the other streams |
 | `src/playback/` | Timeline and playback state, pure logic without timers |
 | `src/scene/` | Scene math without OpenGL: camera and camera modes (`camera_manager`), scene bounds, scene colors |
+| `src/texture/` | Texture data without OpenGL: decoded images expanded to RGBA (`rgba_image`), box-filtered mipmap chains and BC1/BC3 block compression with stb_dxt (`block_compression`), done on the asset workers so the driver does not compress on the rendering thread |
 | `src/weather/` | Weather model without OpenGL: OSI environmental conditions to rain and haze parameters, the lanes' water film to wet roads with puddles (`road_wetness`), and the road spray of vehicles (`road_spray`) |
 | `src/assets/` | 3D assets without Qt or OpenGL: OpenMATERIAL 3D files with schema validation, material registry, model reference resolution, glTF loading, base polygon extrusion, `AssetLoader` worker pool with cache |
 | `src/render/` | OpenGL 4.5 renderer without Qt (via glad): GL wrappers, GPU models, forward PBR pass, false color modes, sky lighting, cascaded shadows, transparency (WBOIT), instancing and frustum culling, weather effects (haze, rain, road spray, and the top-down road wetness map the forward shader samples, `road_wetness_map`), point clouds, `SceneRenderer` |
@@ -57,8 +58,8 @@ and isolate platform-specific code.
 | `examples/` | What the package ships as examples: the example trace, 3D models, the scenario `xosc/two_vehicles.xosc` with its catalog and road network, and the example systems `systems/two_vehicles` and `systems/two_vehicles_with_lidar`. Test fixtures never go here |
 | `docs/` | The user documentation (Antora, AsciiDoc, in `docs/modules`), published by `.github/workflows/docs.yml`; the developer documents in `docs/developer` (the engine link protocol, the manual test checklist), which are not published; the logos of the README in `docs/images` |
 
-`src/about`, `src/report`, `src/osi`, `src/data`, `src/playback`, `src/scene`, `src/platform` and `src/weather` form
-the `vecosim_core` library. No library except `vecosim_gui` may depend on Qt. `vecosim_gui` links `vecosim_link`,
+`src/about`, `src/report`, `src/osi`, `src/data`, `src/playback`, `src/scene`, `src/platform`, `src/texture` and `src/weather`
+form the `vecosim_core` library. No library except `vecosim_gui` may depend on Qt. `vecosim_gui` links `vecosim_link`,
 `vecosim_ssp`, `vecosim_editor` and `vecosim_fmu_description`, but never `vecosim_fmi` or `vecosim_engine`: every FMU
 runs in the engine process (checked at configure time in `tests/editor/CMakeLists.txt`). The target `vecosim` depends
 on `vecosim-cli`, so building the GUI builds its engine.
@@ -100,10 +101,10 @@ tools/check_style.sh --base origin/main build   # clang-tidy only where a branch
 ```
 
 - Third-party libraries are git submodules under `lib/` (`osi-cpp`, `glm`, `tinygltf`, `json`,
-  `json-schema-validator`, `earcut`, `KTX-Software`, `libzmq`, `cppzmq`, `miniz`, `pugixml`, `zstd`, `lz4`, `esmini`), except the
+  `json-schema-validator`, `earcut`, `stb`, `KTX-Software`, `libzmq`, `cppzmq`, `miniz`, `pugixml`, `zstd`, `lz4`, `esmini`), except the
   generated OpenGL loader `lib/glad` and the official FMI headers `lib/fmi` (vendored; see their READMEs); clone with
   `--recurse-submodules`. esmini is a commit of its `dev` branch after 3.12.1. Versions, licenses and purposes are
-  listed in the `CMakeLists.txt` files of `src/assets`, `src/render`, `src/net`, `src/fmi`, `src/engine` and `bundled/esmini`.
+  listed in the `CMakeLists.txt` files of `src`, `src/assets`, `src/render`, `src/net`, `src/fmi`, `src/engine` and `bundled/esmini`.
   esmini is never linked into Vecosim's executables; it only goes into the bundled FMU, but is listed in the About
   dialog and `licenses/` with everything compiled into the FMU, because the FMU is shipped.
 - Test FMUs are built only with `BUILD_TESTING` in `tests/fmus`: the Modelica Reference FMUs (submodule

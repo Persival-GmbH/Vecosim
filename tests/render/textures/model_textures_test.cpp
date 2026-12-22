@@ -124,5 +124,60 @@ TEST(ModelTexturesTest, TheSamplerOfTheTextureIsUsed) {
     EXPECT_EQ(uploader->samplings[0].wrap_s, GL_CLAMP_TO_EDGE);
 }
 
+// A block-compressed version of image 0 of MakeTexturedModel(): one opaque white pixel.
+std::shared_ptr<const texture::CompressedImages> CompressedFirstImage(const std::size_t image_count) {
+    auto images = std::make_shared<texture::CompressedImages>(image_count);
+    (*images)[0] = texture::CompressWithMipmaps(texture::RgbaImage {1, 1, {255, 255, 255, 255}});
+    return images;
+}
+
+TEST(ModelTexturesTest, CompressedImagesAreUploadedFromTheirCompressedTexture) {
+    auto model = MakeTexturedModel(2);
+    model->images[0].image.clear();  // released after compression
+    const auto uploader = std::make_shared<FakeTextureUploader>();
+    ModelTextures textures(model, uploader, CompressedFirstImage(2));
+
+    textures.UploadAll();
+
+    EXPECT_EQ(uploader->compressed_widths, (std::vector<int> {1}));
+    EXPECT_EQ(uploader->uploaded_widths, (std::vector<int> {2})) << "image 1 has no compressed texture";
+    EXPECT_EQ(textures.TextureForImage(0), FakeTextureUploader::kFirstName);
+    EXPECT_FALSE(textures.IsUnavailable(0));
+    EXPECT_TRUE(textures.Warnings().empty());
+}
+
+TEST(ModelTexturesTest, CompressedUploadsCountAgainstTheBudget) {
+    const auto uploader = std::make_shared<FakeTextureUploader>();
+    ModelTextures textures(MakeTexturedModel(2), uploader, CompressedFirstImage(2));
+
+    EXPECT_EQ(textures.UploadNext(1), 1);
+    EXPECT_EQ(textures.PendingCount(), 1U);
+}
+
+TEST(ModelTexturesTest, FailedCompressedUploadsAreUnavailable) {
+    auto model = MakeTexturedModel(1);
+    model->images[0].image.clear();
+    const auto uploader = std::make_shared<FakeTextureUploader>();
+    uploader->fail_compressed_uploads = true;
+    ModelTextures textures(model, uploader, CompressedFirstImage(1));
+
+    textures.UploadAll();
+
+    EXPECT_TRUE(textures.IsUnavailable(0));
+    EXPECT_TRUE(uploader->uploaded_widths.empty());
+    ASSERT_EQ(textures.Warnings().size(), 1U);
+    EXPECT_NE(textures.Warnings()[0].find("block compression"), std::string::npos);
+}
+
+TEST(ModelTexturesTest, CompressedImagesShorterThanTheImagesAreIgnoredForTheRest) {
+    const auto uploader = std::make_shared<FakeTextureUploader>();
+    ModelTextures textures(MakeTexturedModel(3), uploader, CompressedFirstImage(1));
+
+    textures.UploadAll();
+
+    EXPECT_EQ(uploader->compressed_widths.size(), 1U);
+    EXPECT_EQ(uploader->uploaded_widths, (std::vector<int> {2, 3}));
+}
+
 }  // namespace
 }  // namespace vecosim::render

@@ -14,6 +14,7 @@
 #include <tiny_gltf.h>
 
 #include "render/textures/texture_uploader.h"
+#include "texture/block_compression.h"
 
 namespace vecosim::render {
 
@@ -21,8 +22,9 @@ namespace vecosim::render {
  * @brief The OpenGL textures of one glTF model, uploaded all at once or in budgeted steps.
  *
  * Textures are keyed by their image source index; a source referenced by several glTF textures is uploaded once,
- * with the sampler of the first texture referencing it. Images without usable pixel data are marked unavailable
- * instead of being uploaded, so materials fall back to a neutral texture.
+ * with the sampler of the first texture referencing it. An image with a block-compressed texture is uploaded from
+ * that (a copy only); the others from their decoded pixels. Images without usable data are marked unavailable instead
+ * of being uploaded, so materials fall back to a neutral texture.
  *
  * Owns its textures and deletes them through the uploader on destruction, so the OpenGL context must be current
  * then. The model's decoded images are only read, never released.
@@ -33,8 +35,10 @@ class ModelTextures {
      * @brief Plans the uploads; nothing is uploaded yet.
      * @param model The model; must not be null.
      * @param uploader Creates and deletes the textures; must not be null.
+     * @param compressed_images Block-compressed texture of each image (by image index), or null if there are none.
      */
-    ModelTextures(std::shared_ptr<const tinygltf::Model> model, std::shared_ptr<TextureUploader> uploader);
+    ModelTextures(std::shared_ptr<const tinygltf::Model> model, std::shared_ptr<TextureUploader> uploader,
+                  std::shared_ptr<const texture::CompressedImages> compressed_images = nullptr);
 
     ~ModelTextures();
     ModelTextures(const ModelTextures&) = delete;
@@ -82,8 +86,12 @@ class ModelTextures {
     /// Processes one glTF texture; returns true if it caused an upload.
     bool ProcessTexture(const tinygltf::Texture& texture);
 
+    /// The compressed texture of an image, or null if there is none.
+    [[nodiscard]] const texture::CompressedTexture* CompressedImage(int image_source) const;
+
     std::shared_ptr<const tinygltf::Model> model_;
     std::shared_ptr<TextureUploader> uploader_;
+    std::shared_ptr<const texture::CompressedImages> compressed_images_;
     std::size_t next_texture_ = 0;
     std::map<int, GLuint> textures_by_source_;
     std::vector<int> unavailable_sources_;

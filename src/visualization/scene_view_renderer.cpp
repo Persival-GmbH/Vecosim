@@ -141,7 +141,8 @@ struct SceneViewRenderer::State {
             for (const auto& wheel_node : model->wheel_nodes) {
                 animatable_nodes.push_back(wheel_node.node);
             }
-            auto gpu_model = render::GpuModel::Create(std::move(gltf), nullptr, animatable_nodes);
+            auto compressed_images = std::shared_ptr<const texture::CompressedImages>(model, &model->compressed_images);
+            auto gpu_model = render::GpuModel::Create(std::move(gltf), nullptr, animatable_nodes, std::move(compressed_images));
             if (gpu_model && gpu_model->HasDrawablePrimitives()) {
                 gpu_model->SetFalseColors(FalseColorsOf(*model));
                 renderer.QueueTextureUpload(*gpu_model);
@@ -182,7 +183,8 @@ struct SceneViewRenderer::State {
         const std::filesystem::path path = asset_directory / kCoordinateFrameModel;
         assets::GltfLoadResult result = assets::LoadGltfFile(path);
         if (result.model) {
-            coordinate_frame_model = render::GpuModel::Create(std::make_shared<const tinygltf::Model>(std::move(*result.model)));
+            coordinate_frame_model = render::GpuModel::Create(std::make_shared<const tinygltf::Model>(std::move(*result.model)), nullptr, {},
+                                                              std::make_shared<const texture::CompressedImages>(std::move(result.compressed_images)));
         }
         if (coordinate_frame_model == nullptr || !coordinate_frame_model->HasDrawablePrimitives()) {
             coordinate_frame_model.reset();

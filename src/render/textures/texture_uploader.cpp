@@ -4,6 +4,7 @@
 #include "render/textures/texture_uploader.h"
 
 #include <cstddef>
+#include <cstring>
 #include <limits>
 
 #include "render/gl/gl_errors.h"
@@ -38,6 +39,15 @@ TextureSampling SamplingFor(const tinygltf::Model& model, const tinygltf::Textur
     sampling.wrap_t = IsValidWrap(sampler.wrapT) ? sampler.wrapT : GL_REPEAT;
     sampling.generate_mipmaps = IsMipmapFilter(sampling.min_filter);
     return sampling;
+}
+
+GLenum CompressedInternalFormat(const texture::BlockFormat format) { return format == texture::BlockFormat::kBc1 ? kCompressedRgbS3tcDxt1 : kCompressedRgbaS3tcDxt5; }
+
+std::size_t UploadLevelCount(const texture::CompressedTexture& texture, const TextureSampling& sampling) {
+    if (!texture::IsValid(texture)) {
+        return 0;
+    }
+    return sampling.generate_mipmaps ? texture.levels.size() : 1;
 }
 
 std::optional<ImageUploadFormat> UploadFormatFor(const tinygltf::Image& image) {
@@ -120,6 +130,46 @@ GLuint GlTextureUploader::CreateTexture(const tinygltf::Image& image, const Imag
         return 0;
     }
     return texture;
+}
+
+GLuint GlTextureUploader::CreateCompressedTexture(const texture::CompressedTexture& texture, const TextureSampling& sampling) {
+    const std::size_t level_count = UploadLevelCount(texture, sampling);
+    if (level_count == 0 || !SupportsS3tc()) {
+        return 0;
+    }
+    TakeGlErrors();  // only check the errors of this upload
+    const GLenum internal_format = CompressedInternalFormat(texture.format);
+    GLuint name = 0;
+    glCreateTextures(GL_TEXTURE_2D, 1, &name);
+    glTextureStorage2D(name, static_cast<GLsizei>(level_count), internal_format, texture.levels.front().width, texture.levels.front().height);
+    for (std::size_t level = 0; level < level_count; ++level) {
+        const texture::CompressedLevel& data = texture.levels[level];
+        glCompressedTextureSubImage2D(name, static_cast<GLint>(level), 0, 0, data.width, data.height, internal_format, static_cast<GLsizei>(data.data.size()), data.data.data());
+    }
+    glTextureParameteri(name, GL_TEXTURE_MIN_FILTER, sampling.min_filter);
+    glTextureParameteri(name, GL_TEXTURE_MAG_FILTER, sampling.mag_filter);
+    glTextureParameteri(name, GL_TEXTURE_WRAP_S, sampling.wrap_s);
+    glTextureParameteri(name, GL_TEXTURE_WRAP_T, sampling.wrap_t);
+    if (!TakeGlErrors().empty()) {  // e.g. too large or out of memory
+        glDeleteTextures(1, &name);
+        return 0;
+    }
+    return name;
+}
+
+bool GlTextureUploader::SupportsS3tc() {
+    if (!s3tc_supported_) {
+        GLint count = 0;
+        glGetIntegerv(GL_NUM_EXTENSIONS, &count);
+        bool supported = false;
+        for (GLint i = 0; i < count && !supported; ++i) {
+            const auto* name = reinterpret_cast<const char*>(
+                glGetStringi(GL_EXTENSIONS, static_cast<GLuint>(i)));  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast): OpenGL strings are bytes
+            supported = name != nullptr && std::strcmp(name, kS3tcExtension) == 0;
+        }
+        s3tc_supported_ = supported;
+    }
+    return *s3tc_supported_;
 }
 
 void GlTextureUploader::DeleteTexture(const GLuint texture) { glDeleteTextures(1, &texture); }

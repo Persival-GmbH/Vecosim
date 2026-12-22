@@ -100,7 +100,8 @@ TEST_F(AssetLoaderTest, LoadsAssetFromRelativeReference) {
     EXPECT_EQ(model.bounds.max, glm::vec3(1.0F, 1.0F, 3.0F));
     EXPECT_EQ(model.gltf.meshes.size(), 1U);
     ASSERT_EQ(model.gltf.images.size(), 1U);
-    EXPECT_EQ(model.gltf.images[0].image.size(), 4U);  // decoded on the loading thread
+    ASSERT_EQ(model.compressed_images.size(), 1U);  // decoded and compressed on the loading thread
+    EXPECT_TRUE(model.compressed_images[0].has_value());
     EXPECT_TRUE(sink_->Reports().empty());
 }
 
