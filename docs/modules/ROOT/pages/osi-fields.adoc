@@ -103,7 +103,7 @@ From `GT.moving_object[]`:
 |The rear axle of the host vehicle, the reference point of all mounting positions
 
 |`pedestrian_attributes.skeleton_bone[]`: `type`, `position`, `orientation`
-|The pose of skinned pedestrian models with the joint names of OpenMATERIAL 3D 1.1: every joint takes the `orientation` of its bone; only root and hip take its `position`, the other joints keep the bone lengths of the model, so the sender's skeleton need not match the model
+|The pose of skinned pedestrian models with the joint names of OpenMATERIAL 3D 1.1: every joint takes the `orientation` of its bone; only the hip takes its `position`, the other joints keep the bone lengths of the model, so the sender's skeleton need not match the model. The root bone is the reference frame of the other bones and is not used: the root joint stays at the model origin
 |===
 
 == Stationary objects and environment

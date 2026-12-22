@@ -357,7 +357,8 @@ TEST(ObjectAnimationTest, PedestrianBonesPoseTheSkin) {
 
     const auto matrices = SkinJointMatrices(model, &pedestrian);
 
-    const auto expected = test::ExpectedPosedJointMatrices(bones_to_exclude, ReferenceBonePose);
+    auto expected = test::ExpectedPosedJointMatrices(bones_to_exclude, ReferenceBonePose);
+    expected[0] = test::ExpectedRestJointMatrices()[0];  // the root bone is the OSI reference frame: Root keeps its rest pose
     ASSERT_EQ(matrices.size(), expected.size());
     for (std::size_t i = 0; i < expected.size(); ++i) {
         EXPECT_TRUE(AreMatricesEqual(matrices[i], expected[i])) << "joint " << i;
@@ -376,7 +377,8 @@ TEST(ObjectAnimationTest, PartialBonesKeepTheOtherJointsAttached) {
 
     const auto matrices = SkinJointMatrices(model, &pedestrian);
 
-    const auto expected = test::ExpectedPosedJointMatrices(bones_to_exclude, ReferenceBonePose);
+    auto expected = test::ExpectedPosedJointMatrices(bones_to_exclude, ReferenceBonePose);
+    expected[0] = test::ExpectedRestJointMatrices()[0];  // the root bone is the OSI reference frame: Root keeps its rest pose
     for (std::size_t i = 0; i < expected.size(); ++i) {
         EXPECT_TRUE(AreMatricesEqual(matrices[i], expected[i])) << "joint " << i;
     }
@@ -393,17 +395,25 @@ struct RestJoint {
 
 std::vector<RestJoint> RestSkeleton() {
     std::vector<RestJoint> joints {
-        {"Root", -1, {0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}},         {"Hip", 0, {0.0F, 0.0F, 0.95F}, {0.0F, 0.0F, 0.0F}},
-        {"Lower_Spine", 1, {0.0F, 0.0F, 1.05F}, {0.0F, 0.05F, 0.0F}}, {"Upper_Spine", 2, {0.0F, 0.0F, 1.3F}, {0.0F, -0.05F, 0.0F}},
-        {"Neck", 3, {0.0F, 0.0F, 1.5F}, {0.0F, 0.1F, 0.0F}},          {"Head", 4, {0.02F, 0.0F, 1.6F}, {0.0F, 0.0F, 0.0F}},
+        {"Root", -1, {0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}},          // joint 0
+        {"Hip", 0, {0.0F, 0.0F, 0.95F}, {0.0F, 0.0F, 0.0F}},           // joint 1
+        {"Lower_Spine", 1, {0.0F, 0.0F, 1.05F}, {0.0F, 0.05F, 0.0F}},  // joint 2
+        {"Upper_Spine", 2, {0.0F, 0.0F, 1.3F}, {0.0F, -0.05F, 0.0F}},  // joint 3
+        {"Neck", 3, {0.0F, 0.0F, 1.5F}, {0.0F, 0.1F, 0.0F}},           // joint 4
+        {"Head", 4, {0.02F, 0.0F, 1.6F}, {0.0F, 0.0F, 0.0F}},          // joint 5
     };
     const std::vector<RestJoint> left {
-        {"Eye_Left", 5, {0.09F, 0.03F, 1.68F}, {0.0F, 0.0F, 0.0F}},         {"Shoulder_Left", 3, {0.0F, 0.05F, 1.45F}, {0.0F, 0.0F, -1.4F}},
-        {"Upper_Arm_Left", -1, {0.0F, 0.18F, 1.42F}, {0.1F, 0.0F, -2.6F}},  {"Lower_Arm_Left", -1, {0.0F, 0.32F, 1.18F}, {0.0F, 0.2F, -2.7F}},
-        {"Hand_Left", -1, {0.0F, 0.42F, 0.95F}, {0.0F, 0.0F, -2.8F}},       {"Full_Fingers_Left", -1, {0.0F, 0.46F, 0.86F}, {0.0F, 0.0F, -2.9F}},
-        {"Full_Thumb_Left", -2, {0.03F, 0.45F, 0.9F}, {0.3F, 0.0F, -2.5F}}, {"Upper_Leg_Left", 1, {0.0F, 0.1F, 0.9F}, {0.0F, 0.0F, 3.1F}},
-        {"Lower_Leg_Left", -1, {0.0F, 0.1F, 0.5F}, {0.0F, -0.05F, 3.1F}},   {"Foot_Left", -1, {0.0F, 0.1F, 0.08F}, {0.0F, 1.2F, 0.0F}},
-        {"Full_Toes_Left", -1, {0.15F, 0.1F, 0.02F}, {0.0F, 1.5F, 0.0F}},
+        {"Eye_Left", 5, {0.09F, 0.03F, 1.68F}, {0.0F, 0.0F, 0.0F}},            // eye
+        {"Shoulder_Left", 3, {0.0F, 0.05F, 1.45F}, {0.0F, 0.0F, -1.4F}},       // shoulder
+        {"Upper_Arm_Left", -1, {0.0F, 0.18F, 1.42F}, {0.1F, 0.0F, -2.6F}},     // upper arm
+        {"Lower_Arm_Left", -1, {0.0F, 0.32F, 1.18F}, {0.0F, 0.2F, -2.7F}},     // lower arm
+        {"Hand_Left", -1, {0.0F, 0.42F, 0.95F}, {0.0F, 0.0F, -2.8F}},          // hand
+        {"Full_Fingers_Left", -1, {0.0F, 0.46F, 0.86F}, {0.0F, 0.0F, -2.9F}},  // fingers
+        {"Full_Thumb_Left", -2, {0.03F, 0.45F, 0.9F}, {0.3F, 0.0F, -2.5F}},    // thumb
+        {"Upper_Leg_Left", 1, {0.0F, 0.1F, 0.9F}, {0.0F, 0.0F, 3.1F}},         // upper leg
+        {"Lower_Leg_Left", -1, {0.0F, 0.1F, 0.5F}, {0.0F, -0.05F, 3.1F}},      // lower leg
+        {"Foot_Left", -1, {0.0F, 0.1F, 0.08F}, {0.0F, 1.2F, 0.0F}},            // foot
+        {"Full_Toes_Left", -1, {0.15F, 0.1F, 0.02F}, {0.0F, 1.5F, 0.0F}},      // toes
     };
     // A parent of -1 means the joint listed before, -2 the one before that (on the same side).
     for (const float side : {1.0F, -1.0F}) {
@@ -492,11 +502,12 @@ assets::ModelData RiggedHumanModelData() {
     return model;
 }
 
-/// Orientation of each joint in a walk pose: the rest orientation turned a little, differently for every joint.
+/// Orientation of each joint in a walk pose: the rest orientation turned a little, differently for every joint except
+/// the root, which is the OSI reference frame of all bones.
 std::vector<glm::vec3> WalkOrientations() {
     const auto skeleton = RestSkeleton();
-    std::vector<glm::vec3> orientations;
-    for (std::size_t i = 0; i < skeleton.size(); ++i) {
+    std::vector<glm::vec3> orientations {skeleton[0].yaw_pitch_roll};
+    for (std::size_t i = 1; i < skeleton.size(); ++i) {
         const auto phase = static_cast<float>(i);
         orientations.push_back(skeleton[i].yaw_pitch_roll + glm::vec3(0.1F * std::sin(phase), 0.3F * std::cos(phase), 0.2F * std::sin(2.0F * phase)));
     }
@@ -504,8 +515,8 @@ std::vector<glm::vec3> WalkOrientations() {
 }
 
 /**
- * OSI bones of the joints that have a bone type, with the given orientations. Root and hip are placed at their rest
- * positions plus sway; every other joint at the end of its parent's bone, with the rest bone vector scaled by
+ * OSI bones of the joints that have a bone type, with the given orientations. The root is placed at its rest position,
+ * the hip at its rest position plus sway; every other joint at the end of its parent's bone, with the rest bone vector scaled by
  * bone_scale, as a sender with a skeleton of other proportions would place it.
  */
 osi3::MovingObject::PedestrianAttributes SenderBones(const std::vector<glm::vec3>& orientations, const float bone_scale, const glm::vec3& sway) {
@@ -516,7 +527,9 @@ osi3::MovingObject::PedestrianAttributes SenderBones(const std::vector<glm::vec3
     for (std::size_t i = 0; i < skeleton.size(); ++i) {
         const auto& joint = skeleton[i];
         const auto type = BoneTypeOfJoint(joint.name);
-        if (joint.parent < 0 || (type && *type == Bone::TYPE_HIP)) {
+        if (joint.parent < 0) {
+            positions[i] = joint.position;
+        } else if (type && *type == Bone::TYPE_HIP) {
             positions[i] = joint.position + sway;
         } else {
             const auto parent = static_cast<std::size_t>(joint.parent);
@@ -530,7 +543,7 @@ osi3::MovingObject::PedestrianAttributes SenderBones(const std::vector<glm::vec3
     return pedestrian;
 }
 
-/// How far root and hip of the walk pose are moved from their rest positions.
+/// How far the hip of the walk pose is moved from their rest positions.
 const glm::vec3 kWalkSway(0.3F, -0.1F, 0.02F);
 
 /// Index of the joint that a bone type animates.
@@ -596,12 +609,35 @@ TEST(ObjectAnimationTest, BonesOfASkeletonWithOtherBoneLengthsKeepTheModelsBoneL
     for (std::size_t i = 0; i < matrices.size(); ++i) {
         EXPECT_TRUE(AreMatricesEqual(matrices[i], expected[i])) << skeleton[i].name;
     }
-    // Every bone keeps its rest length.
+    // Every bone keeps its rest length. The hip is placed by its bone, relative to the root.
     const auto posed = PosedJointPositions(model.skins[0], matrices);
     const auto rest = PosedJointPositions(model.skins[0], model.skins[0].rest_joint_matrices);
-    for (std::size_t i = 1; i < skeleton.size(); ++i) {
+    for (std::size_t i = 2; i < skeleton.size(); ++i) {
         const auto parent = static_cast<std::size_t>(skeleton[i].parent);
         EXPECT_NEAR(glm::distance(posed[i], posed[parent]), glm::distance(rest[i], rest[parent]), 1e-5F) << skeleton[i].name;
+    }
+}
+
+TEST(ObjectAnimationTest, TheRootBoneIsNotUsed) {
+    const auto model = RiggedHumanModelData();
+    const auto skeleton = RestSkeleton();
+    const auto expected_pedestrian = SenderBones(WalkOrientations(), 1.0F, kWalkSway);
+    auto pedestrian = expected_pedestrian;
+    for (auto& bone : *pedestrian.mutable_skeleton_bone()) {
+        if (bone.type() == Bone::TYPE_ROOT) {
+            bone = MakeBone(Bone::TYPE_ROOT, {0.5F, -0.4F, 0.3F}, {0.7F, 0.2F, -0.3F});
+        }
+    }
+
+    const auto expected = SkinJointMatrices(model, &expected_pedestrian);
+    const auto matrices = SkinJointMatrices(model, &pedestrian);
+
+    // OSI gives all bones in the frame of the root, so the root bone carries no pose: Root stays in its rest pose, and
+    // the rest of the body does not depend on the root bone.
+    ASSERT_EQ(matrices.size(), skeleton.size());
+    EXPECT_TRUE(AreMatricesEqual(matrices[0], glm::mat4(1.0F)));
+    for (std::size_t i = 0; i < matrices.size(); ++i) {
+        EXPECT_TRUE(AreMatricesEqual(matrices[i], expected[i])) << skeleton[i].name;
     }
 }
 

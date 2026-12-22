@@ -89,10 +89,12 @@ glm::mat4 RetargetedJointPose(const osi3::MovingObject::PedestrianAttributes::Bo
  *
  * The first skin is posed by the bones of the pedestrian attributes, walking the joints from the skeleton root. Every
  * joint whose name maps to the type of a bone (BoneTypeOfJoint(); the first bone of a type counts) takes the bone's
- * orientation. Root, hip and the first joint also take the bone's position (JointPoseFromBone()); every other joint
+ * orientation. The hip and the first joint also take the bone's position (JointPoseFromBone()); every other joint
  * keeps the model's own bone length to its parent (RetargetedJointPose()), since senders need not know the exact
- * skeleton of the model. Joints without a bone follow their parents (assets::PoseJointMatrices()). Without pedestrian
- * attributes or bones, and for all further skins, the joints are in their rest pose.
+ * skeleton of the model. The root bone is not used: OSI gives all bones in the frame of the root, so it carries no
+ * pose, and the Root joint, which OpenMATERIAL 3D places at the model origin with the model's axes, keeps its rest
+ * pose. Joints without a bone follow their parents (assets::PoseJointMatrices()). Without pedestrian attributes or
+ * bones, and for all further skins, the joints are in their rest pose.
  *
  * @param model The model with its skins.
  * @param pedestrian The pedestrian attributes of the object, or nullptr.

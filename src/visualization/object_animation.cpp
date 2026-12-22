@@ -148,12 +148,17 @@ namespace {
 
 using BoneOfType = std::array<const osi3::MovingObject::PedestrianAttributes::Bone*, kBoneTypeCount>;
 
-/// The first bone of each type, indexed by type.
+/**
+ * The first bone of each type, indexed by type. The root bone is left out: OSI gives the positions and orientations of
+ * all bones in the frame of the root (PedestrianAttributes::bbcenter_to_root), so the root bone is that frame and
+ * carries no pose of its own. OpenMATERIAL 3D places the Root joint at the model origin with the model's axes, so it
+ * stays in its rest pose, and the hip carries the motion of the body.
+ */
 BoneOfType BonesByType(const osi3::MovingObject::PedestrianAttributes& pedestrian) {
     BoneOfType bone_of_type {};
     for (const auto& bone : pedestrian.skeleton_bone()) {
         const auto type = static_cast<std::size_t>(bone.type());
-        if (type < bone_of_type.size() && bone_of_type.at(type) == nullptr) {
+        if (bone.type() != osi3::MovingObject::PedestrianAttributes::Bone::TYPE_ROOT && type < bone_of_type.size() && bone_of_type.at(type) == nullptr) {
             bone_of_type.at(type) = &bone;
         }
     }
@@ -173,8 +178,8 @@ glm::mat4 RestLocalTransform(const assets::SkinRig& rig, const tinygltf::Model& 
 /**
  * Poses of the joints that have a bone, for assets::PoseJointMatrices(). Walks the joints from the first one (the
  * skeleton root), as assets::PoseJointMatrices() does, and keeps the pose of every joint in the model frame, so that a
- * joint with a bone is placed at the end of its parent's posed bone. Root, hip and the first joint take the position
- * of their bone: the hip carries the motion of the pelvis.
+ * joint with a bone is placed at the end of its parent's posed bone. The hip and the first joint take the position of
+ * their bone: the hip carries the motion of the pelvis.
  */
 std::vector<std::optional<glm::mat4>> RetargetedJointPoses(const assets::SkinRig& rig, const tinygltf::Model& model, const BoneOfType& bone_of_type) {
     using Bone = osi3::MovingObject::PedestrianAttributes::Bone;
@@ -204,7 +209,7 @@ std::vector<std::optional<glm::mat4>> RetargetedJointPoses(const assets::SkinRig
             const glm::mat4 rest_local = RestLocalTransform(rig, model, index);
             if (bone == nullptr) {
                 global[index] = parent_pose * rest_local;
-            } else if (bone->type() == Bone::TYPE_ROOT || bone->type() == Bone::TYPE_HIP) {
+            } else if (bone->type() == Bone::TYPE_HIP) {
                 global[index] = JointPoseFromBone(*bone);
             } else {
                 global[index] = RetargetedJointPose(*bone, parent_pose, rest_local);
