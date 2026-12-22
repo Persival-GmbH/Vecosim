@@ -49,6 +49,10 @@ std::vector<render::NodeOverride> WheelNodeOverrides(const std::vector<assets::W
 
 /**
  * @brief The OSI bone type of a joint of an OpenMATERIAL 3D human model, by the joint's node name.
+ *
+ * Uses the joint names of OpenMATERIAL 3D 1.1, where `Hand_Left`, `Hand_Right`, `Foot_Left` and `Foot_Right` stand for
+ * the bone types TYPE_FULL_HAND_* and TYPE_FULL_FOOT_*. Eyes, fingers, thumbs and toes have no bone type.
+ *
  * @param joint_name Node name of the joint, e.g. "Upper_Arm_Left".
  * @return The bone type, or no value if no OSI bone animates the joint.
  */
@@ -67,12 +71,28 @@ std::optional<osi3::MovingObject::PedestrianAttributes::Bone::Type> BoneTypeOfJo
 glm::mat4 JointPoseFromBone(const osi3::MovingObject::PedestrianAttributes::Bone& bone);
 
 /**
+ * @brief Pose of a joint from the orientation of an OSI bone, at the end of its parent's bone in the model.
+ *
+ * The joint is placed where its rest offset from the parent joint ends in the posed parent: the sender's bone
+ * positions, and so its bone lengths, are not used. The joint's axes follow the bone orientation, as in
+ * JointPoseFromBone(). If the bone positions fit the model's skeleton, both give the same pose.
+ *
+ * @param bone The bone; only its orientation is used.
+ * @param parent_pose Pose of the parent joint in the model's glTF frame.
+ * @param rest_local Local transform of the joint's node relative to its parent joint (the rest pose of the model).
+ * @return The transform from joint space to the model's glTF frame.
+ */
+glm::mat4 RetargetedJointPose(const osi3::MovingObject::PedestrianAttributes::Bone& bone, const glm::mat4& parent_pose, const glm::mat4& rest_local);
+
+/**
  * @brief Joint matrices of all skins of a model, for render::ModelPose::joint_matrices.
  *
- * The first skin is posed by the bones of the pedestrian attributes: every joint whose name maps to the type of a bone
- * (BoneTypeOfJoint(); the first bone of a type counts) is placed by JointPoseFromBone(), the other joints follow their
- * parents (assets::PoseJointMatrices()). Without pedestrian attributes or bones, and for all further skins, the joints
- * are in their rest pose.
+ * The first skin is posed by the bones of the pedestrian attributes, walking the joints from the skeleton root. Every
+ * joint whose name maps to the type of a bone (BoneTypeOfJoint(); the first bone of a type counts) takes the bone's
+ * orientation. Root, hip and the first joint also take the bone's position (JointPoseFromBone()); every other joint
+ * keeps the model's own bone length to its parent (RetargetedJointPose()), since senders need not know the exact
+ * skeleton of the model. Joints without a bone follow their parents (assets::PoseJointMatrices()). Without pedestrian
+ * attributes or bones, and for all further skins, the joints are in their rest pose.
  *
  * @param model The model with its skins.
  * @param pedestrian The pedestrian attributes of the object, or nullptr.

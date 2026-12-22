@@ -17,7 +17,7 @@
 
 #include "assets/gltf_model.h"
 
-/// A synthetic skinned model with the joint hierarchy of an OpenMATERIAL 3D human, for the skinning tests.
+/// A synthetic skinned model with the joint hierarchy and joint names of an OpenMATERIAL 3D 1.1 human, for the skinning tests.
 namespace vecosim::test {
 
 /// A joint of the synthetic human.
@@ -43,15 +43,15 @@ inline const std::vector<HumanBone>& HumanBones() {
         {"Neck", glm::mat4(15.0F), glm::mat4(1.0F), {13}, 5},              // node 8
         {"Shoulder_Right", glm::mat4(14.0F), glm::mat4(1.0F), {14}, 5},    // node 9
         {"Shoulder_Left", glm::mat4(18.0F), glm::mat4(1.0F), {15}, 5},     // node 10
-        {"Full_Foot_Right", glm::mat4(1.0F), glm::mat4(1.0F), {}, 6},      // node 11
-        {"Full_Foot_Left", glm::mat4(1.0F), glm::mat4(1.0F), {}, 7},       // node 12
+        {"Foot_Right", glm::mat4(1.0F), glm::mat4(1.0F), {}, 6},           // node 11
+        {"Foot_Left", glm::mat4(1.0F), glm::mat4(1.0F), {}, 7},            // node 12
         {"Head", glm::mat4(1.0F), glm::mat4(1.0F), {}, 8},                 // node 13
         {"Upper_Arm_Right", glm::mat4(1.0F), glm::mat4(1.0F), {16}, 9},    // node 14
         {"Upper_Arm_Left", glm::mat4(1.0F), glm::mat4(1.0F), {17}, 10},    // node 15
         {"Lower_Arm_Right", glm::mat4(1.0F), glm::mat4(1.0F), {18}, 14},   // node 16
         {"Lower_Arm_Left", glm::mat4(1.0F), glm::mat4(1.0F), {19}, 15},    // node 17
-        {"Full_Hand_Right", glm::mat4(1.0F), glm::mat4(1.0F), {}, 16},     // node 18
-        {"Full_Hand_Left", glm::mat4(1.0F), glm::mat4(1.0F), {}, 17},      // node 19
+        {"Hand_Right", glm::mat4(1.0F), glm::mat4(1.0F), {}, 16},          // node 18
+        {"Hand_Left", glm::mat4(1.0F), glm::mat4(1.0F), {}, 17},           // node 19
     };
     return kBones;
 }
