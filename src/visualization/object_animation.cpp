@@ -6,9 +6,11 @@
 #include <array>
 #include <cstddef>
 #include <map>
+#include <utility>
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "assets/gltf_bounds.h"
 #include "render/model/coordinate_frames.h"
 
 namespace vecosim::visualization {
@@ -102,6 +104,7 @@ std::vector<render::NodeOverride> WheelNodeOverrides(const std::vector<assets::W
 
 std::optional<BoneType> BoneTypeOfJoint(const std::string& joint_name) {
     using Bone = osi3::MovingObject::PedestrianAttributes::Bone;
+    // The joint names of OpenMATERIAL 3D 1.1, which also lists the bone type of each joint.
     static const std::map<std::string, BoneType> kBoneOfJoint {
         {"Root", Bone::TYPE_ROOT},
         {"Hip", Bone::TYPE_HIP},
@@ -115,14 +118,14 @@ std::optional<BoneType> BoneTypeOfJoint(const std::string& joint_name) {
         {"Upper_Arm_Right", Bone::TYPE_UPPER_ARM_R},
         {"Lower_Arm_Left", Bone::TYPE_LOWER_ARM_L},
         {"Lower_Arm_Right", Bone::TYPE_LOWER_ARM_R},
-        {"Full_Hand_Left", Bone::TYPE_FULL_HAND_L},
-        {"Full_Hand_Right", Bone::TYPE_FULL_HAND_R},
+        {"Hand_Left", Bone::TYPE_FULL_HAND_L},
+        {"Hand_Right", Bone::TYPE_FULL_HAND_R},
         {"Upper_Leg_Left", Bone::TYPE_UPPER_LEG_L},
         {"Upper_Leg_Right", Bone::TYPE_UPPER_LEG_R},
         {"Lower_Leg_Left", Bone::TYPE_LOWER_LEG_L},
         {"Lower_Leg_Right", Bone::TYPE_LOWER_LEG_R},
-        {"Full_Foot_Left", Bone::TYPE_FULL_FOOT_L},
-        {"Full_Foot_Right", Bone::TYPE_FULL_FOOT_R},
+        {"Foot_Left", Bone::TYPE_FULL_FOOT_L},
+        {"Foot_Right", Bone::TYPE_FULL_FOOT_R},
     };
     const auto found = kBoneOfJoint.find(joint_name);
     if (found == kBoneOfJoint.end()) {
@@ -136,26 +139,101 @@ glm::mat4 JointPoseFromBone(const osi3::MovingObject::PedestrianAttributes::Bone
     return glm::transpose(render::GltfToOsiMatrix()) * osi_pose;
 }
 
+glm::mat4 RetargetedJointPose(const osi3::MovingObject::PedestrianAttributes::Bone& bone, const glm::mat4& parent_pose, const glm::mat4& rest_local) {
+    const glm::vec3 position(parent_pose * rest_local[3]);
+    return glm::translate(glm::mat4(1.0F), position) * glm::transpose(render::GltfToOsiMatrix()) * OsiRotation(bone.orientation(), true);
+}
+
+namespace {
+
+using BoneOfType = std::array<const osi3::MovingObject::PedestrianAttributes::Bone*, kBoneTypeCount>;
+
+/**
+ * The first bone of each type, indexed by type. The root bone is left out: OSI gives the positions and orientations of
+ * all bones in the frame of the root (PedestrianAttributes::bbcenter_to_root), so the root bone is that frame and
+ * carries no pose of its own. OpenMATERIAL 3D places the Root joint at the model origin with the model's axes, so it
+ * stays in its rest pose, and the hip carries the motion of the body.
+ */
+BoneOfType BonesByType(const osi3::MovingObject::PedestrianAttributes& pedestrian) {
+    BoneOfType bone_of_type {};
+    for (const auto& bone : pedestrian.skeleton_bone()) {
+        const auto type = static_cast<std::size_t>(bone.type());
+        if (bone.type() != osi3::MovingObject::PedestrianAttributes::Bone::TYPE_ROOT && type < bone_of_type.size() && bone_of_type.at(type) == nullptr) {
+            bone_of_type.at(type) = &bone;
+        }
+    }
+    return bone_of_type;
+}
+
+/// The local transform of a joint's node, or identity for an invalid node index.
+glm::mat4 RestLocalTransform(const assets::SkinRig& rig, const tinygltf::Model& model, const std::size_t joint) {
+    const int node = rig.joints[joint];
+    glm::mat4 local(1.0F);
+    if (node >= 0 && static_cast<std::size_t>(node) < model.nodes.size()) {
+        local = assets::NodeTransform(model.nodes[static_cast<std::size_t>(node)], glm::mat4(1.0F));
+    }
+    return local;
+}
+
+/**
+ * Poses of the joints that have a bone, for assets::PoseJointMatrices(). Walks the joints from the first one (the
+ * skeleton root), as assets::PoseJointMatrices() does, and keeps the pose of every joint in the model frame, so that a
+ * joint with a bone is placed at the end of its parent's posed bone. The hip and the first joint take the position of
+ * their bone: the hip carries the motion of the pelvis.
+ */
+std::vector<std::optional<glm::mat4>> RetargetedJointPoses(const assets::SkinRig& rig, const tinygltf::Model& model, const BoneOfType& bone_of_type) {
+    using Bone = osi3::MovingObject::PedestrianAttributes::Bone;
+    std::vector<std::optional<glm::mat4>> joint_poses(rig.joints.size());
+    if (rig.joints.empty()) {
+        return joint_poses;
+    }
+    // The pose of every visited joint in the model frame, with or without a bone (as assets::PoseJointMatrices()).
+    std::vector<glm::mat4> global(rig.joints.size(), glm::mat4(1.0F));
+    std::vector<bool> visited(rig.joints.size(), false);
+    constexpr int kNoParent = -1;
+    std::vector<std::pair<int, int>> pending {{0, kNoParent}};  // joint, parent joint
+    while (!pending.empty()) {
+        const auto [joint, parent] = pending.back();
+        pending.pop_back();
+        const auto index = static_cast<std::size_t>(joint);
+        if (visited[index]) {
+            continue;  // a joint listed as child of several joints in a malformed file
+        }
+        visited[index] = true;
+        const auto bone_type = index < rig.joint_names.size() ? BoneTypeOfJoint(rig.joint_names[index]) : std::nullopt;
+        const Bone* bone = bone_type ? bone_of_type.at(static_cast<std::size_t>(*bone_type)) : nullptr;
+        if (parent == kNoParent) {
+            global[index] = bone != nullptr ? JointPoseFromBone(*bone) : rig.rest_joint_matrices[index] * rig.bind_matrices[index];
+        } else {
+            const glm::mat4& parent_pose = global[static_cast<std::size_t>(parent)];
+            const glm::mat4 rest_local = RestLocalTransform(rig, model, index);
+            if (bone == nullptr) {
+                global[index] = parent_pose * rest_local;
+            } else if (bone->type() == Bone::TYPE_HIP) {
+                global[index] = JointPoseFromBone(*bone);
+            } else {
+                global[index] = RetargetedJointPose(*bone, parent_pose, rest_local);
+            }
+        }
+        if (bone != nullptr) {
+            joint_poses[index] = global[index];
+        }
+        const auto& children = rig.joint_children[index];
+        for (auto child = children.rbegin(); child != children.rend(); ++child) {
+            pending.emplace_back(*child, joint);
+        }
+    }
+    return joint_poses;
+}
+
+}  // namespace
+
 std::vector<glm::mat4> SkinJointMatrices(const assets::ModelData& model, const osi3::MovingObject::PedestrianAttributes* pedestrian) {
     std::vector<glm::mat4> matrices;
     for (std::size_t skin = 0; skin < model.skins.size(); ++skin) {
         const assets::SkinRig& rig = model.skins[skin];
         if (skin == 0 && pedestrian != nullptr && !pedestrian->skeleton_bone().empty()) {
-            // The first bone of each type, indexed by type.
-            std::array<const osi3::MovingObject::PedestrianAttributes::Bone*, kBoneTypeCount> bone_of_type {};
-            for (const auto& bone : pedestrian->skeleton_bone()) {
-                const auto type = static_cast<std::size_t>(bone.type());
-                if (type < bone_of_type.size() && bone_of_type.at(type) == nullptr) {
-                    bone_of_type.at(type) = &bone;
-                }
-            }
-            std::vector<std::optional<glm::mat4>> joint_poses(rig.joints.size());
-            for (std::size_t joint = 0; joint < rig.joint_names.size(); ++joint) {
-                const auto bone_type = BoneTypeOfJoint(rig.joint_names[joint]);
-                if (bone_type && bone_of_type.at(static_cast<std::size_t>(*bone_type)) != nullptr) {
-                    joint_poses[joint] = JointPoseFromBone(*bone_of_type.at(static_cast<std::size_t>(*bone_type)));
-                }
-            }
+            const auto joint_poses = RetargetedJointPoses(rig, model.gltf, BonesByType(*pedestrian));
             const auto posed = assets::PoseJointMatrices(rig, model.gltf, joint_poses);
             matrices.insert(matrices.end(), posed.begin(), posed.end());
         } else {
