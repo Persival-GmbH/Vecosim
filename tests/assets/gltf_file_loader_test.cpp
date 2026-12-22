@@ -3,6 +3,9 @@
 
 #include "assets/gltf_file_loader.h"
 
+#include <filesystem>
+#include <vector>
+
 #include <gtest/gtest.h>
 
 #include "asset_test_files.h"
@@ -97,6 +100,32 @@ TEST_F(GltfFileLoaderTest, UnsupportedExtensionFails) {
 
     EXPECT_FALSE(result.model.has_value());
     EXPECT_NE(result.error.find(".obj"), std::string::npos);
+}
+
+TEST(GltfExternalFilesTest, ListsExternalBuffersAndImagesOnceRelativeToTheFile) {
+    tinygltf::Model model;
+    model.buffers.resize(3);
+    model.buffers[0].uri = "road%20data.bin";
+    model.buffers[1].uri = "data:application/octet-stream;base64,AAAA";
+    model.buffers[2].uri = "./road%20data.bin";  // the same file again
+    model.images.resize(3);
+    model.images[0].uri = "textures/asphalt.png";
+    model.images[1].uri = "";  // stored in a buffer view
+    model.images[2].uri = "../shared/grass.jpg";
+
+    const auto files = GltfExternalFiles(model, std::filesystem::path("/models/road/road.gltf"));
+
+    const std::vector<std::filesystem::path> expected {std::filesystem::path("/models/road/road data.bin"), std::filesystem::path("/models/road/textures/asphalt.png"),
+                                                       std::filesystem::path("/models/shared/grass.jpg")};
+    EXPECT_EQ(files, expected);
+}
+
+TEST(GltfExternalFilesTest, GlbWithEmbeddedDataHasNoExternalFiles) {
+    const test::TempDirectory directory;
+    const auto result = LoadGltfFile(test::WriteTriangleGlb(directory.Path() / "car.glb"));
+    ASSERT_TRUE(result.model.has_value()) << result.error;
+
+    EXPECT_TRUE(GltfExternalFiles(*result.model, directory.Path() / "car.glb").empty());
 }
 
 }  // namespace

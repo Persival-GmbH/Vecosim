@@ -718,6 +718,15 @@ void MainWindow::CreateMenus() {
     edit_menu->addAction(orchestration_->RenameAction());
     edit_menu->addAction(orchestration_->SelectAllAction());
 
+    // View: loading the 3D models again from disk. Models are kept across traces and runs while their files are
+    // unchanged; this catches the changes the file checks cannot see, e.g. a file replaced with the same size and time.
+    QMenu* view_menu = menuBar()->addMenu(tr("&View"));
+    view_menu->setObjectName(QStringLiteral("view_menu"));
+    QAction* reload_models_action = view_menu->addAction(tr("&Reload 3D Models"));
+    reload_models_action->setObjectName(QStringLiteral("reload_models"));
+    reload_models_action->setToolTip(tr("Load all 3D models of the scene again from disk"));
+    connect(reload_models_action, &QAction::triggered, scene_view_, &SceneView::ReloadAssets);
+
     // The playback actions live on the playback bar and the 3D view, the simulation actions on
     // the Orchestration tab's toolbar and canvas: they need no menus of their own. Run (F5) and Stop (Shift+F5) work in
     // the whole window, as before; Check Configuration and the recording actions only in the Orchestration tab.

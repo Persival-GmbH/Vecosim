@@ -102,9 +102,13 @@ glm::vec3 IdColorOf(const nlohmann::json* material) {
 
 glm::vec3 OpenMaterialIdColor(const std::optional<nlohmann::json>& material) { return IdColorOf(Pointer(material)); }
 
-OpenMaterialRegistry::OpenMaterialRegistry(std::shared_ptr<OpenMaterialProblemCollector> problems) : problems_(std::move(problems)) {
+OpenMaterialRegistry::OpenMaterialRegistry(std::shared_ptr<OpenMaterialProblemCollector> problems, FileStampReader stamp_reader)
+    : problems_(std::move(problems)), stamp_reader_(std::move(stamp_reader)) {
     if (!problems_) {
         throw std::invalid_argument("OpenMaterialRegistry needs a problem collector.");
+    }
+    if (!stamp_reader_) {
+        throw std::invalid_argument("OpenMaterialRegistry needs a file stamp reader.");
     }
 }
 
@@ -119,23 +123,33 @@ OpenMaterialRegistry::Material OpenMaterialRegistry::Load(const std::filesystem:
     // Loaded without holding the lock, so that the workers validate different files in parallel. Two workers may load
     // the same file at the same time; the first result is kept and the problem collector lists the file once.
     Material material;
+    // Stamped before it is read, so that a change while (or after) it is read shows up as a change of the file.
+    const StampedFile stamped {std::filesystem::u8path(key), stamp_reader_(std::filesystem::u8path(key))};
+    material.files.push_back(stamped);
     try {
         MaterialFile loaded = LoadMaterialFile(file);
         if (loaded.unknown_version) {
             problems_->Add(OpenMaterialProblem::kUnknownMaterialVersion, key, UnknownVersionReason(*loaded.unknown_version));
+            material.problem = true;
         }
         material.document = std::make_shared<const nlohmann::json>(std::move(loaded.document));
     } catch (const OpenMaterialError& error) {
         // The material exists but is invalid; an empty object has no UUID.
         problems_->Add(OpenMaterialProblem::kInvalidMaterialFile, key, error.what());
+        material.problem = true;
         material.document = std::make_shared<const nlohmann::json>(nlohmann::json::object());
     }
 
     const std::lock_guard lock(mutex_);
     const std::string uuid = MetadataString(material.document.get(), "uuid");
     if (!uuid.empty()) {
-        // Materials with the same UUID are the same material.
-        material.document = by_uuid_.try_emplace(uuid, material.document).first->second;
+        // Materials with the same UUID are the same material; the document comes from the first file, which a model
+        // using it then depends on too.
+        const SharedDocument& shared = by_uuid_.try_emplace(uuid, SharedDocument {material.document, stamped}).first->second;
+        material.document = shared.document;
+        if (shared.source.file != stamped.file) {
+            material.files.push_back(shared.source);
+        }
     }
     return files_.try_emplace(key, std::move(material)).first->second;
 }
@@ -160,13 +174,27 @@ OpenMaterialAssignments OpenMaterialRegistry::Resolve(const tinygltf::Model& glt
         if (!material_file.is_absolute()) {
             material_file = mapping_file.parent_path() / material_file;
         }
+        const Material loaded = Load(material_file);
+        for (const auto& stamped : loaded.files) {
+            const auto same_file = [&stamped](const StampedFile& listed) { return listed.file == stamped.file; };
+            if (std::none_of(result.material_files.begin(), result.material_files.end(), same_file)) {
+                result.material_files.push_back(stamped);
+            }
+        }
+        result.file_problems = result.file_problems || loaded.problem;
         OpenMaterialAssignment& assignment = result.materials[index];
-        assignment.material = Load(material_file).document;
+        assignment.material = loaded.document;
         assignment.existence = ExistenceOf(assignment.material.get());
         assignment.id_color = IdColorOf(assignment.material.get());
         result.incomplete = result.incomplete || assignment.existence != OpenMaterialExistence::kValid;
     }
     return result;
+}
+
+void OpenMaterialRegistry::Clear() {
+    const std::lock_guard lock(mutex_);
+    files_.clear();
+    by_uuid_.clear();
 }
 
 }  // namespace vecosim::assets

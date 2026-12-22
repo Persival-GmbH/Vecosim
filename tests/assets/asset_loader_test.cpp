@@ -4,6 +4,8 @@
 #include "assets/asset_loader.h"
 
 #include <chrono>
+#include <condition_variable>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -446,6 +448,372 @@ TEST_F(AssetLoaderTest, MakesRequestsFromOsiObjects) {
     EXPECT_EQ(stationary_request.model_reference, "tree.xoma");
     EXPECT_TRUE(stationary_request.base_polygon.empty());
     EXPECT_FLOAT_EQ(stationary_request.height, kDefaultExtrusionHeight);
+}
+
+TEST_F(AssetLoaderTest, RequiresAFileStampReader) { EXPECT_THROW(AssetLoader(reporter_, 1, FileStampReader {}), std::invalid_argument); }
+
+/// File stamps the tests control, keyed by file name (the test files have unique names). Unknown files exist with
+/// size 1 and time 0. Reads of one file can be held up to catch a model in the middle of loading. Thread-safe.
+class FakeFileStamps {
+   public:
+    [[nodiscard]] FileStampReader Reader() {
+        return [this](const std::filesystem::path& file) {
+            std::unique_lock lock(mutex_);
+            const std::string name = file.filename().u8string();
+            ++reads_[name];
+            if (name == held_) {
+                holding_ = true;
+                held_changed_.wait(lock, [this] { return held_.empty(); });
+            }
+            return StampOf(name);
+        };
+    }
+
+    /// Gives a file a new modification time, as an edit would.
+    void Change(const std::string& name) {
+        const std::lock_guard lock(mutex_);
+        FileStamp stamp = StampOf(name);
+        ++stamp.modified;
+        stamps_[name] = stamp;
+    }
+
+    /// Sets the stamp of a file.
+    void Set(const std::string& name, const FileStamp& stamp) {
+        const std::lock_guard lock(mutex_);
+        stamps_[name] = stamp;
+    }
+
+    /// The number of times the stamp of a file was read.
+    int Reads(const std::string& name) {
+        const std::lock_guard lock(mutex_);
+        return reads_[name];
+    }
+
+    /// Holds up the next reads of a file until Release().
+    void Hold(const std::string& name) {
+        const std::lock_guard lock(mutex_);
+        held_ = name;
+        holding_ = false;
+    }
+
+    /// Waits until a worker is held up; false after the timeout.
+    bool WaitUntilHolding() {
+        // Polls instead of a timed condition variable wait, which ThreadSanitizer of GCC 11 misreads.
+        const auto deadline = std::chrono::steady_clock::now() + 10s;
+        while (std::chrono::steady_clock::now() < deadline) {
+            {
+                const std::lock_guard lock(mutex_);
+                if (holding_) {
+                    return true;
+                }
+            }
+            std::this_thread::sleep_for(1ms);
+        }
+        return false;
+    }
+
+    void Release() {
+        const std::lock_guard lock(mutex_);
+        held_.clear();
+        held_changed_.notify_all();
+    }
+
+   private:
+    FileStamp StampOf(const std::string& name) const {
+        const auto found = stamps_.find(name);
+        return found != stamps_.end() ? found->second : FileStamp {true, 1, 0};
+    }
+
+    std::mutex mutex_;
+    std::condition_variable held_changed_;
+    std::map<std::string, FileStamp> stamps_;
+    std::map<std::string, int> reads_;
+    std::string held_;
+    bool holding_ = false;
+};
+
+class AssetLoaderSessionTest : public AssetLoaderTest {
+   protected:
+    /// Writes an asset with an external buffer whose name needs URI encoding; returns the .xoma path.
+    std::filesystem::path WriteAssetWithExternalBuffer(const std::string& name) {
+        auto gltf = test::TriangleGltfJson(false, false);
+        gltf["buffers"][0]["uri"] = name + "%20data.bin";
+        const auto bytes = test::TrianglePositionBytes();
+        test::WriteTextFile(directory_.Path() / (name + " data.bin"), std::string(bytes.begin(), bytes.end()));
+        test::WriteTextFile(directory_.Path() / (name + ".gltf"), gltf.dump());
+        return test::WriteTextFile(directory_.Path() / (name + ".xoma"), AssetWithoutMaterialMapping().dump());
+    }
+
+    /// Writes car.xoma with a material mapping and one material file (and an unmapped glTF material).
+    void WriteAssetWithMaterials(const std::string& name = "car") {
+        auto asset = test::ValidAssetJson();
+        asset["materialMappingUri"] = "mappings/example_mapping.xomm";
+        test::WriteTextFile(directory_.Path() / (name + ".xoma"), asset.dump());
+        auto gltf = test::TriangleGltfJson(true, false);
+        gltf["materials"] = {{{"name", "Material_Sphere"}}, {{"name", "Unmapped"}}};
+        test::WriteTextFile(directory_.Path() / (name + ".gltf"), gltf.dump());
+        const auto data = test::AssetTestDataDirectory() / "xoma";
+        std::filesystem::create_directories(directory_.Path() / "mappings");
+        for (const auto& [from, to] :
+             {std::pair {"material_mapping_files/example_mapping.xomm", "example_mapping.xomm"}, std::pair {"material_files/example_material.xomp", "example_material.xomp"}}) {
+            std::filesystem::copy_file(data / from, directory_.Path() / "mappings" / to, std::filesystem::copy_options::skip_existing);
+        }
+    }
+
+    FakeFileStamps stamps_;
+};
+
+TEST_F(AssetLoaderSessionTest, KeepsAnUnchangedModelInANewSession) {
+    test::WriteAsset(directory_.Path() / "car.xoma", AssetWithoutMaterialMapping());
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const auto first = WaitFor(loader, Request("car.xoma"));
+    ASSERT_EQ(first.status, ModelStatus::kReady);
+
+    loader.BeginSession();
+    const auto checking = loader.TryGet(Request("car.xoma"));
+    const auto second = WaitFor(loader, Request("car.xoma"));
+
+    EXPECT_EQ(checking.status, ModelStatus::kPending) << "the reference is resolved and the files are checked again";
+    ASSERT_EQ(second.status, ModelStatus::kReady);
+    EXPECT_EQ(second.model, first.model);
+    EXPECT_GE(stamps_.Reads("car.gltf"), 2) << "stamped when loaded and checked in the new session";
+}
+
+TEST_F(AssetLoaderSessionTest, LoadsAModelAgainWhenItsAssetOrGeometryFileChanged) {
+    for (const std::string changed : {"car.xoma", "car.gltf"}) {
+        SCOPED_TRACE(changed);
+        test::WriteAsset(directory_.Path() / "car.xoma", AssetWithoutMaterialMapping());
+        AssetLoader loader(reporter_, 2, stamps_.Reader());
+        const auto first = WaitFor(loader, Request("car.xoma"));
+
+        stamps_.Change(changed);
+        loader.BeginSession();
+        const auto second = WaitFor(loader, Request("car.xoma"));
+
+        ASSERT_EQ(second.status, ModelStatus::kReady);
+        EXPECT_NE(second.model, first.model);
+        EXPECT_EQ(WaitFor(loader, Request("car.xoma")).model, second.model) << "loaded once per session";
+    }
+}
+
+TEST_F(AssetLoaderSessionTest, LoadsAModelAgainWhenItsMaterialMappingOrMaterialFileChanged) {
+    WriteAssetWithMaterials();
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    auto previous = WaitFor(loader, Request("car.xoma"));
+    ASSERT_EQ(previous.status, ModelStatus::kReady);
+    ASSERT_EQ(previous.model->open_materials.materials[0].existence, OpenMaterialExistence::kValid);
+    loader.BeginSession();
+    ASSERT_EQ(WaitFor(loader, Request("car.xoma")).model, previous.model) << "an unmapped material is no problem of a file";
+
+    for (const std::string changed : {"example_mapping.xomm", "example_material.xomp"}) {
+        SCOPED_TRACE(changed);
+        stamps_.Change(changed);
+        loader.BeginSession();
+        const auto next = WaitFor(loader, Request("car.xoma"));
+
+        ASSERT_EQ(next.status, ModelStatus::kReady);
+        EXPECT_NE(next.model, previous.model);
+        EXPECT_EQ(next.model->open_materials.materials[0].existence, OpenMaterialExistence::kValid);
+        previous = next;
+    }
+}
+
+TEST_F(AssetLoaderSessionTest, LoadsAModelAgainWhenAnExternalBufferChanged) {
+    WriteAssetWithExternalBuffer("road");
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const auto first = WaitFor(loader, Request("road.xoma"));
+    ASSERT_EQ(first.status, ModelStatus::kReady);
+
+    stamps_.Change("road data.bin");  // the decoded name of the URI "road%20data.bin"
+    loader.BeginSession();
+    const auto second = WaitFor(loader, Request("road.xoma"));
+
+    ASSERT_EQ(second.status, ModelStatus::kReady);
+    EXPECT_NE(second.model, first.model);
+}
+
+TEST_F(AssetLoaderSessionTest, SharesTheModelOfOneFileAcrossFolders) {
+    test::WriteAsset(directory_.Path() / "models" / "car.xoma", AssetWithoutMaterialMapping());
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const auto first = WaitFor(loader, Request("models/car.xoma"));
+
+    loader.BeginSession();
+    const auto second = WaitFor(loader, ModelRequest {"car.xoma", directory_.Path() / "models", {}, 1.0F});
+
+    ASSERT_EQ(second.status, ModelStatus::kReady);
+    EXPECT_EQ(second.model, first.model);
+}
+
+TEST_F(AssetLoaderSessionTest, ResolvesTheSameReferenceAgainInEachSession) {
+    test::WriteAsset(directory_.Path() / "a" / "car.xoma", AssetWithoutMaterialMapping());
+    test::WriteAsset(directory_.Path() / "b" / "car.xoma", AssetWithoutMaterialMapping());
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const auto in_a = WaitFor(loader, ModelRequest {"car.xoma", directory_.Path() / "a", {}, 1.0F});
+
+    loader.BeginSession();
+    const auto in_b = WaitFor(loader, ModelRequest {"car.xoma", directory_.Path() / "b", {}, 1.0F});
+
+    ASSERT_EQ(in_b.status, ModelStatus::kReady);
+    EXPECT_NE(in_b.model, in_a.model);
+    EXPECT_EQ(in_b.model->asset_file.parent_path().filename(), std::filesystem::path("b"));
+}
+
+TEST_F(AssetLoaderSessionTest, RetriesFailedModelsInANewSession) {
+    test::WriteTextFile(directory_.Path() / "car.xoma", AssetWithoutMaterialMapping().dump());
+    test::WriteTextFile(directory_.Path() / "car.gltf", "{ not json");
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    ASSERT_EQ(WaitFor(loader, Request("car.xoma")).status, ModelStatus::kNone);
+
+    test::WriteTriangleGltf(directory_.Path() / "car.gltf");  // fixed; the stamps are not even consulted
+    EXPECT_EQ(WaitFor(loader, Request("car.xoma")).status, ModelStatus::kNone) << "failures are kept within a session";
+    loader.BeginSession();
+
+    EXPECT_EQ(WaitFor(loader, Request("car.xoma")).status, ModelStatus::kReady);
+}
+
+TEST_F(AssetLoaderSessionTest, RetriesUnresolvableReferencesInANewSession) {
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    ASSERT_EQ(WaitFor(loader, Request("car.xoma")).status, ModelStatus::kNone);
+
+    test::WriteAsset(directory_.Path() / "car.xoma", AssetWithoutMaterialMapping());
+    EXPECT_EQ(WaitFor(loader, Request("car.xoma")).status, ModelStatus::kNone);
+    loader.BeginSession();
+
+    EXPECT_EQ(WaitFor(loader, Request("car.xoma")).status, ModelStatus::kReady);
+    EXPECT_EQ(sink_->Reports().size(), 1U) << "the missing file was reported in the first session only";
+}
+
+TEST_F(AssetLoaderSessionTest, ReportsProblemsAgainInANewSession) {
+    test::WriteAsset(directory_.Path() / "car.xoma");  // references example_mapping.xomm, which does not exist
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const auto first = WaitFor(loader, Request("car.xoma"));
+    WaitUntilIdle(loader);
+    const auto first_reports = loader.TakeOpenMaterialReports({});
+    ASSERT_EQ(first_reports.size(), 1U);
+
+    loader.BeginSession();
+    const auto second = WaitFor(loader, Request("car.xoma"));
+    WaitUntilIdle(loader);
+    const auto second_reports = loader.TakeOpenMaterialReports({});
+
+    ASSERT_EQ(second.status, ModelStatus::kReady);
+    EXPECT_NE(second.model, first.model) << "a model with problems is loaded again, so its problems are found again";
+    ASSERT_EQ(second_reports.size(), 1U);
+    EXPECT_EQ(second_reports[0].message, first_reports[0].message) << "a first summary again, not a follow-up";
+}
+
+TEST_F(AssetLoaderSessionTest, DropsTheModelsTheEndedSessionDidNotUse) {
+    test::WriteAsset(directory_.Path() / "car.xoma", AssetWithoutMaterialMapping());
+    test::WriteAsset(directory_.Path() / "bus.xoma", AssetWithoutMaterialMapping());
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const auto car = WaitFor(loader, Request("car.xoma"));
+    const auto bus = WaitFor(loader, Request("bus.xoma"));
+
+    loader.BeginSession();  // the second session uses the car only
+    EXPECT_EQ(WaitFor(loader, Request("car.xoma")).model, car.model);
+    loader.BeginSession();
+
+    EXPECT_EQ(WaitFor(loader, Request("car.xoma")).model, car.model);
+    const auto bus_again = WaitFor(loader, Request("bus.xoma"));
+    ASSERT_EQ(bus_again.status, ModelStatus::kReady);
+    EXPECT_NE(bus_again.model, bus.model) << "dropped, though unchanged, since the second session did not use it";
+}
+
+TEST_F(AssetLoaderSessionTest, ANewSessionSharesAModelThatIsStillLoading) {
+    test::WriteAsset(directory_.Path() / "car.xoma", AssetWithoutMaterialMapping());
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    // Released also when an assertion returns early, before the loader joins the held worker.
+    const std::unique_ptr<FakeFileStamps, void (*)(FakeFileStamps*)> release(&stamps_, [](FakeFileStamps* stamps) { stamps->Release(); });
+    stamps_.Hold("car.xoma");
+    ASSERT_EQ(loader.TryGet(Request("car.xoma")).status, ModelStatus::kPending);
+    ASSERT_TRUE(stamps_.WaitUntilHolding());  // the first session's worker has started loading the asset
+
+    loader.BeginSession();
+    EXPECT_EQ(loader.TryGet(Request("car.xoma")).status, ModelStatus::kPending);
+    std::this_thread::sleep_for(50ms);  // usually lets the other worker share the entry while it is still loading
+    stamps_.Release();
+    const auto lookup = WaitFor(loader, Request("car.xoma"));
+
+    ASSERT_EQ(lookup.status, ModelStatus::kReady);
+    WaitUntilIdle(loader);
+    // A load reads the stamp twice (before reading and after). Sharing adds nothing; if the other worker comes too
+    // late, it finds the loaded model and checks it (one more read). A second load would make it 4.
+    EXPECT_LE(stamps_.Reads("car.xoma"), 3) << "the asset is loaded only once";
+}
+
+TEST_F(AssetLoaderSessionTest, AMaterialFileChangedDuringASessionReloadsEveryModelThatReadItBefore) {
+    WriteAssetWithMaterials("car");
+    WriteAssetWithMaterials("bus");
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const auto car = WaitFor(loader, Request("car.xoma"));
+    // Edited after the car read it; the bus, requested later in the same session, gets the material the car read.
+    stamps_.Change("example_material.xomp");
+    const auto bus = WaitFor(loader, Request("bus.xoma"));
+    ASSERT_EQ(bus.status, ModelStatus::kReady);
+
+    loader.BeginSession();
+
+    EXPECT_NE(WaitFor(loader, Request("car.xoma")).model, car.model);
+    EXPECT_NE(WaitFor(loader, Request("bus.xoma")).model, bus.model) << "its material is older than the file";
+}
+
+TEST_F(AssetLoaderSessionTest, LoadsAModelAgainWhenAGltfFileAppearsNextToItsGlb) {
+    test::WriteTriangleGlb(directory_.Path() / "car.glb");
+    test::WriteTextFile(directory_.Path() / "car.xoma", AssetWithoutMaterialMapping().dump());
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const auto glb = WaitFor(loader, Request("car.xoma"));
+    ASSERT_EQ(glb.model->geometry_file.extension(), std::filesystem::path(".glb"));
+
+    test::WriteTriangleGltf(directory_.Path() / "car.gltf");  // preferred over the .glb, which is unchanged
+    loader.BeginSession();
+    const auto gltf = WaitFor(loader, Request("car.xoma"));
+
+    ASSERT_EQ(gltf.status, ModelStatus::kReady);
+    EXPECT_NE(gltf.model, glb.model);
+    EXPECT_EQ(gltf.model->geometry_file.extension(), std::filesystem::path(".gltf"));
+}
+
+TEST_F(AssetLoaderSessionTest, DoesNotReuseAModelWhoseExternalFileWasModifiedWhileItWasRead) {
+    WriteAssetWithExternalBuffer("road");
+    // The buffer's time is now, i.e. it may have been written after it was read.
+    stamps_.Set("road data.bin", FileStamp {true, 36, FileClockNow()});
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const auto first = WaitFor(loader, Request("road.xoma"));
+    ASSERT_EQ(first.status, ModelStatus::kReady);
+
+    loader.BeginSession();
+    const auto second = WaitFor(loader, Request("road.xoma"));
+
+    ASSERT_EQ(second.status, ModelStatus::kReady);
+    EXPECT_NE(second.model, first.model);
+}
+
+TEST_F(AssetLoaderSessionTest, ASessionWithoutAssetRequestsKeepsTheCache) {
+    test::WriteAsset(directory_.Path() / "car.xoma", AssetWithoutMaterialMapping());
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const auto first = WaitFor(loader, Request("car.xoma"));
+
+    loader.BeginSession();  // e.g. a run that failed to start
+    loader.BeginSession();
+
+    EXPECT_EQ(WaitFor(loader, Request("car.xoma")).model, first.model);
+}
+
+TEST_F(AssetLoaderSessionTest, ManySessionsWhileModelsLoad) {
+    for (int i = 0; i < 5; ++i) {
+        test::WriteAsset(directory_.Path() / ("car" + std::to_string(i) + ".xoma"), AssetWithoutMaterialMapping(), true);
+    }
+    AssetLoader loader(reporter_, 3, stamps_.Reader());
+    for (int session = 0; session < 20; ++session) {
+        loader.BeginSession();
+        for (int i = 0; i < 5; ++i) {
+            loader.TryGet(Request("car" + std::to_string(i) + ".xoma"));
+        }
+    }
+
+    for (int i = 0; i < 5; ++i) {
+        EXPECT_EQ(WaitFor(loader, Request("car" + std::to_string(i) + ".xoma")).status, ModelStatus::kReady);
+    }
 }
 
 TEST(AssetLoaderWorkersTest, DefaultWorkerCountIsBounded) {

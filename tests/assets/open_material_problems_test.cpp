@@ -233,5 +233,22 @@ TEST(OpenMaterialProblemCollectorTest, AddingFromManyThreads) {
     EXPECT_NE(summaries[0].message.find("and 390 more"), std::string::npos);
 }
 
+TEST(OpenMaterialProblemCollectorTest, ForgottenFilesAreReportedAgainAsAFirstSummary) {
+    OpenMaterialProblemCollector collector;
+    collector.Add(OpenMaterialProblem::kInvalidMaterialFile, "/models/a.xomp", "reason a");
+    const auto first = collector.TakeSummaries({});
+    ASSERT_EQ(first.size(), 1U);
+    collector.Add(OpenMaterialProblem::kInvalidMaterialFile, "/models/b.xomp", "reason b");  // pending, not reported yet
+
+    collector.ForgetReported();  // a new session
+    collector.Add(OpenMaterialProblem::kInvalidMaterialFile, "/models/a.xomp", "reason a");
+    const auto again = collector.TakeSummaries({});
+
+    ASSERT_EQ(again.size(), 1U);
+    EXPECT_NE(again[0].message.rfind("Further", 0), 0U) << "a first summary, not a follow-up: " << again[0].message;
+    EXPECT_NE(again[0].message.find("/models/a.xomp: reason a"), std::string::npos);
+    EXPECT_NE(again[0].message.find("/models/b.xomp: reason b"), std::string::npos) << "pending files stay";
+}
+
 }  // namespace
 }  // namespace vecosim::assets

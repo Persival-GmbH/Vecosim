@@ -23,6 +23,7 @@
 #include "render/model/gpu_model.h"
 #include "render/scene_renderer.h"
 #include "visualization/detected_objects.h"
+#include "visualization/gpu_model_eviction.h"
 #include "visualization/lane_boundary.h"
 #include "visualization/render_mapping.h"
 #include "visualization/road_surfaces.h"
@@ -58,6 +59,8 @@ struct SceneViewRenderer::State {
     std::map<const assets::ModelData*, GpuEntry> gpu_models;
     std::uint64_t frame_counter = 0;
     bool gpu_models_outdated = false;
+    bool new_session = false;               ///< ResetAssets() was called; model warnings are reported again in the next Render().
+    std::uint64_t session_start_frame = 0;  ///< First frame of the session; model warnings are reported for models drawn since.
     bool initialized = false;
     bool missing_open_material_reported = false;  ///< MissingOpenMaterialNotice() was reported in this session.
     bool show_occluded_detections = false;        ///< Point clouds are drawn on top of everything.
@@ -135,7 +138,9 @@ struct SceneViewRenderer::State {
     const render::GpuModel* GpuModelFor(const std::shared_ptr<const assets::ModelData>& model) {
         auto it = gpu_models.find(model.get());
         if (it == gpu_models.end()) {
-            auto gltf = std::shared_ptr<const tinygltf::Model>(model, &model->gltf);
+            // The GPU copy gets its own control block that holds the model once, so the model's use count tells whether
+            // anybody besides the GPU cache still needs it (see ShouldEvictGpuModel()).
+            auto gltf = std::shared_ptr<const tinygltf::Model>(&model->gltf, [keep = model](const tinygltf::Model* /*gltf*/) {});
             std::vector<int> animatable_nodes;
             animatable_nodes.reserve(model->wheel_nodes.size());
             for (const auto& wheel_node : model->wheel_nodes) {
@@ -146,9 +151,7 @@ struct SceneViewRenderer::State {
                 gpu_model->SetFalseColors(FalseColorsOf(*model));
                 renderer.QueueTextureUpload(*gpu_model);
             } else {
-                Report(report::Severity::kWarning, model->geometry_file.filename().u8string(), "The model contains nothing that can be drawn; the object is shown as a box.",
-                       "Check the model in a glTF viewer.");
-                gpu_model.reset();
+                gpu_model.reset();  // reported with the model warnings
             }
             it = gpu_models.emplace(model.get(), GpuEntry {model, std::move(gpu_model), 0, false}).first;
         }
@@ -158,7 +161,9 @@ struct SceneViewRenderer::State {
 
     void EvictIdleGpuModels() {
         for (auto it = gpu_models.begin(); it != gpu_models.end();) {
-            it = frame_counter - it->second.last_used_frame > kGpuModelIdleFrames ? gpu_models.erase(it) : std::next(it);
+            const GpuEntry& entry = it->second;
+            it = ShouldEvictGpuModel(frame_counter - entry.last_used_frame, kGpuModelIdleFrames, entry.model.use_count(), entry.gpu_model != nullptr) ? gpu_models.erase(it)
+                                                                                                                                                      : std::next(it);
         }
     }
 
@@ -414,16 +419,22 @@ struct SceneViewRenderer::State {
         missing_open_material_reported = true;
     }
 
-    // Model warnings are reported once all textures are uploaded, so texture failures are included.
+    // Model warnings are reported once all textures are uploaded, so texture failures are included; once per session
+    // for the models the session draws.
     void ReportModelWarnings() {
         if (renderer.TextureUploadsPending()) {
             return;
         }
         for (auto& [key, entry] : gpu_models) {
-            if (entry.warnings_reported || !entry.gpu_model) {
+            if (entry.warnings_reported || entry.last_used_frame < session_start_frame) {
                 continue;
             }
             const std::string source = entry.model->geometry_file.filename().u8string();
+            entry.warnings_reported = true;
+            if (!entry.gpu_model) {
+                Report(report::Severity::kWarning, source, "The model contains nothing that can be drawn; the object is shown as a box.", "Check the model in a glTF viewer.");
+                continue;
+            }
             for (const auto& warning : entry.gpu_model->Warnings()) {
                 Report(report::Severity::kWarning, source, warning, "The model is shown without the affected parts.");
             }
@@ -432,7 +443,6 @@ struct SceneViewRenderer::State {
                     Report(report::Severity::kWarning, source, warning, "The model is shown without the affected texture.");
                 }
             }
-            entry.warnings_reported = true;
         }
     }
 };
@@ -537,6 +547,13 @@ int SceneViewRenderer::MaxSamples() const {
 }
 
 void SceneViewRenderer::ResetAssets() {
+    state_->asset_loader->BeginSession();
+    state_->new_session = true;
+    state_->scene_valid = false;  // the models of the scene are checked again
+    state_->missing_open_material_reported = false;
+}
+
+void SceneViewRenderer::ReloadAssets() {
     // GPU models are deleted in the next Render(), where the context is current.
     state_->RetireAssetLoader();
     state_->asset_loader = std::make_unique<assets::AssetLoader>(state_->reporter);
@@ -555,6 +572,13 @@ SceneViewRenderer::FrameStatus SceneViewRenderer::Render(const glm::mat4& view_m
     if (state_->gpu_models_outdated) {
         state_->gpu_models.clear();
         state_->gpu_models_outdated = false;
+    }
+    if (state_->new_session) {
+        for (auto& [model, entry] : state_->gpu_models) {
+            entry.warnings_reported = false;
+        }
+        state_->session_start_frame = state_->frame_counter;
+        state_->new_session = false;
     }
 
     render::FrameInput input;
