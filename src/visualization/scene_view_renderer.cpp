@@ -154,6 +154,9 @@ struct SceneViewRenderer::State {
                 gpu_model.reset();  // reported with the model warnings
             }
             it = gpu_models.emplace(model.get(), GpuEntry {model, std::move(gpu_model), 0, false}).first;
+        } else if (it->second.gpu_model != nullptr && it->second.last_used_frame < session_start_frame) {
+            // First use in this session: its textures were taken out of the upload queue when the session began.
+            renderer.QueueTextureUpload(*it->second.gpu_model);
         }
         it->second.last_used_frame = frame_counter;
         return it->second.gpu_model.get();
@@ -579,6 +582,12 @@ SceneViewRenderer::FrameStatus SceneViewRenderer::Render(const glm::mat4& view_m
         }
         state_->session_start_frame = state_->frame_counter;
         state_->new_session = false;
+        // The textures of the ended session's models must not hold up the new session's models; the models the new
+        // session draws are queued again when first drawn (GpuModelFor()), the coordinate system model right here.
+        state_->renderer.ForgetTextureUploads();
+        if (state_->coordinate_frame_model != nullptr) {
+            state_->renderer.QueueTextureUpload(*state_->coordinate_frame_model);
+        }
     }
 
     render::FrameInput input;

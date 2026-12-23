@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -127,7 +128,8 @@ struct ModelLookup {
  * - a model is reused only if it was loaded without problems and every file it was built from (the asset, its material
  *   mapping and material files, the glTF file with its external buffers and images) still has the size and
  *   modification time it had when it was loaded (see FileStamp); otherwise it is loaded again, so a file fixed on disk
- *   takes effect and its problems are reported again;
+ *   takes effect and its problems are reported again; a model that an ended session is still loading is checked the
+ *   same way once it is loaded, so an edit made while it was read takes effect too;
  * - failures are retried;
  * - the models the ended session did not use are dropped, which bounds the memory to the models of two sessions.
  *
@@ -175,8 +177,8 @@ class AssetLoader {
     void BeginSession();
 
     /**
-     * @brief Checks whether all requested assets have been loaded.
-     * @return True if no job is queued or running.
+     * @brief Checks whether all assets requested in this session have been loaded.
+     * @return True if no job of this session is queued or running; jobs that ended sessions left running do not count.
      */
     [[nodiscard]] bool IsIdle() const;
 
@@ -226,6 +228,7 @@ class AssetLoader {
     void RunJob(const Job& job);
     void ReportUnexpected(const Job& job, const std::string& what) const noexcept;
     std::shared_ptr<Entry> ClaimAssetEntry(const Job& job, const std::string& asset_key, std::shared_ptr<Entry> new_entry, std::shared_ptr<const Entry>* previous);
+    bool WaitUntilDone(const Entry& entry);
     bool CanReuse(const Entry& previous, const std::filesystem::path& geometry_file) const;
     void LoadAssetEntry(Entry& entry, const std::filesystem::path& asset_file, const std::filesystem::path& geometry_file) const;
     LoadedAsset LoadAsset(const std::filesystem::path& asset_file, const std::filesystem::path& geometry_file) const;
@@ -239,7 +242,8 @@ class AssetLoader {
     mutable std::mutex mutex_;
     std::condition_variable job_available_;
     std::deque<Job> jobs_;
-    std::size_t running_jobs_ = 0;
+    std::map<std::uint64_t, std::size_t> running_jobs_;  ///< Number of running jobs by the session that requested them.
+    std::condition_variable entry_done_;                 ///< Notified whenever a job has finished, so its entry is done.
     bool stopping_ = false;
     std::uint64_t session_ = 0;                                                   ///< Increased by BeginSession().
     std::unordered_map<std::string, std::shared_ptr<Entry>> references_;          ///< By base directory and model reference; of this session only.

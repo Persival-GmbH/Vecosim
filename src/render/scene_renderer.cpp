@@ -297,6 +297,8 @@ void SceneRenderer::QueueTextureUpload(const GpuModel& model) { texture_loader_.
 
 bool SceneRenderer::TextureUploadsPending() const { return !texture_loader_.CheckLoadingEnd(); }
 
+void SceneRenderer::ForgetTextureUploads() { texture_loader_.Reset(); }
+
 void SceneRenderer::SetSkyDirectory(const std::filesystem::path& directory) {
     sky_state_.SetDirectory(directory);
     sky_directory_changed_ = true;

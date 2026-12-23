@@ -78,6 +78,7 @@ AssetLoader::~AssetLoader() {
         jobs_.clear();
     }
     job_available_.notify_all();
+    entry_done_.notify_all();
     for (auto& worker : workers_) {
         worker.join();
     }
@@ -127,11 +128,13 @@ void AssetLoader::BeginSession() {
             }
         }
         // Nobody waits for the queued jobs any more: their references are forgotten with the ended session. Running
-        // jobs notice the new session and leave the caches alone (see ClaimAssetEntry()).
+        // jobs finish, but notice the new session and leave the caches alone (see ClaimAssetEntry()); they no longer
+        // count in IsIdle().
         jobs_.clear();
         references_.clear();
         for (auto it = assets_.begin(); it != assets_.end();) {
-            // Entries still loading are kept: a request of the new session shares them instead of loading again.
+            // Entries still loading are kept: a request of the new session waits for them and checks them like any
+            // cached entry, instead of loading the same files at the same time.
             if (it->second->done && it->second->session != ended) {
                 dropped.push_back(std::move(it->second));
                 it = assets_.erase(it);
@@ -147,7 +150,8 @@ void AssetLoader::BeginSession() {
 
 bool AssetLoader::IsIdle() const {
     const std::lock_guard lock(mutex_);
-    return jobs_.empty() && running_jobs_ == 0;
+    // Queued jobs are all of this session (BeginSession() drops the others).
+    return jobs_.empty() && running_jobs_.count(session_) == 0;
 }
 
 std::vector<report::Report> AssetLoader::TakeOpenMaterialReports(const OpenMaterialReportFilter& filter) {
@@ -168,7 +172,7 @@ void AssetLoader::WorkerLoop() {
             }
             job = std::move(jobs_.front());
             jobs_.pop_front();
-            ++running_jobs_;
+            ++running_jobs_[job.session];
         }
         try {
             RunJob(job);
@@ -178,11 +182,17 @@ void AssetLoader::WorkerLoop() {
         } catch (...) {
             ReportUnexpected(job, "unknown error");
         }
-        const std::lock_guard lock(mutex_);
-        // Ends a failed resolution (the reference keeps its placeholder without a model). A resolved reference already
-        // points to the shared asset entry instead, which RunJob() completes.
-        job.placeholder->done = true;
-        --running_jobs_;
+        {
+            const std::lock_guard lock(mutex_);
+            // Ends a failed resolution (the reference keeps its placeholder without a model). A resolved reference
+            // already points to the shared asset entry instead, which RunJob() completes.
+            job.placeholder->done = true;
+            const auto running = running_jobs_.find(job.session);
+            if (--running->second == 0) {
+                running_jobs_.erase(running);
+            }
+        }
+        entry_done_.notify_all();
     }
 }
 
@@ -209,6 +219,13 @@ void AssetLoader::RunJob(const Job& job) {
         return;
     }
     try {
+        // An entry that an earlier session is still loading is checked once it is done: a file may have been edited
+        // after it was read, and the stamps taken before reading tell.
+        if (previous && !WaitUntilDone(*previous)) {
+            const std::lock_guard lock(mutex_);
+            asset_entry->done = true;  // the loader is being destroyed
+            return;
+        }
         if (previous && CanReuse(*previous, resolution.resolved->geometry_file)) {
             const std::lock_guard lock(mutex_);
             asset_entry->model = previous->model;
@@ -233,14 +250,13 @@ std::shared_ptr<AssetLoader::Entry> AssetLoader::ClaimAssetEntry(const Job& job,
         return nullptr;
     }
     const auto found = assets_.find(asset_key);
-    if (found != assets_.end() && (found->second->session == session_ || !found->second->done)) {
-        // Another reference to the same asset has claimed the entry in this session, or it is still loading (also if an
-        // earlier session started it, since its files are being read right now): the reference shares it.
-        found->second->session = session_;
+    if (found != assets_.end() && found->second->session == session_) {
+        // Another reference to the same asset has claimed the entry in this session: the reference shares it.
         references_[job.reference_key] = found->second;
         return nullptr;
     }
-    // A new entry to load or check here; an entry of an earlier session is the candidate for reuse.
+    // A new entry to load or check here; an entry of an earlier session, done or still loading, is the candidate for
+    // reuse.
     if (found != assets_.end()) {
         *previous = found->second;
     }
@@ -248,6 +264,13 @@ std::shared_ptr<AssetLoader::Entry> AssetLoader::ClaimAssetEntry(const Job& job,
     assets_[asset_key] = new_entry;
     references_[job.reference_key] = new_entry;
     return new_entry;
+}
+
+bool AssetLoader::WaitUntilDone(const Entry& entry) {
+    // The entry is being loaded by another running job, which notifies entry_done_ when it has finished.
+    std::unique_lock lock(mutex_);
+    entry_done_.wait(lock, [this, &entry] { return stopping_ || entry.done; });
+    return entry.done;
 }
 
 bool AssetLoader::CanReuse(const Entry& previous, const std::filesystem::path& geometry_file) const {

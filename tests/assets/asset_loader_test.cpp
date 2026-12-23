@@ -719,7 +719,7 @@ TEST_F(AssetLoaderSessionTest, DropsTheModelsTheEndedSessionDidNotUse) {
     EXPECT_NE(bus_again.model, bus.model) << "dropped, though unchanged, since the second session did not use it";
 }
 
-TEST_F(AssetLoaderSessionTest, ANewSessionSharesAModelThatIsStillLoading) {
+TEST_F(AssetLoaderSessionTest, ANewSessionWaitsForAModelThatIsStillLoadingInsteadOfLoadingItAgain) {
     test::WriteAsset(directory_.Path() / "car.xoma", AssetWithoutMaterialMapping());
     AssetLoader loader(reporter_, 2, stamps_.Reader());
     // Released also when an assertion returns early, before the loader joins the held worker.
@@ -730,15 +730,54 @@ TEST_F(AssetLoaderSessionTest, ANewSessionSharesAModelThatIsStillLoading) {
 
     loader.BeginSession();
     EXPECT_EQ(loader.TryGet(Request("car.xoma")).status, ModelStatus::kPending);
-    std::this_thread::sleep_for(50ms);  // usually lets the other worker share the entry while it is still loading
+    std::this_thread::sleep_for(50ms);  // usually lets the other worker wait for the entry while it is still loading
     stamps_.Release();
     const auto lookup = WaitFor(loader, Request("car.xoma"));
 
     ASSERT_EQ(lookup.status, ModelStatus::kReady);
     WaitUntilIdle(loader);
-    // A load reads the stamp twice (before reading and after). Sharing adds nothing; if the other worker comes too
-    // late, it finds the loaded model and checks it (one more read). A second load would make it 4.
+    // A load reads the stamp twice (before reading and after). The other worker checks the loaded model, whether it
+    // waited for it or came after it was done (one more read). A second load would make it 4.
     EXPECT_LE(stamps_.Reads("car.xoma"), 3) << "the asset is loaded only once";
+}
+
+TEST_F(AssetLoaderSessionTest, AnAssetFileEditedWhileAnEndedSessionLoadsItTakesEffectInTheNewSession) {
+    test::WriteAsset(directory_.Path() / "car.xoma", AssetWithoutMaterialMapping());
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const std::unique_ptr<FakeFileStamps, void (*)(FakeFileStamps*)> release(&stamps_, [](FakeFileStamps* stamps) { stamps->Release(); });
+    // Held at the glTF file: the asset file has been stamped and read already, and is edited now.
+    stamps_.Hold("car.gltf");
+    ASSERT_EQ(loader.TryGet(Request("car.xoma")).status, ModelStatus::kPending);
+    ASSERT_TRUE(stamps_.WaitUntilHolding());
+    auto edited = AssetWithoutMaterialMapping();
+    edited["metadata"]["boundingBox"]["z"] = {0.0, 5};
+    test::WriteTextFile(directory_.Path() / "car.xoma", edited.dump());
+    stamps_.Change("car.xoma");
+
+    loader.BeginSession();
+    EXPECT_EQ(loader.TryGet(Request("car.xoma")).status, ModelStatus::kPending);
+    stamps_.Release();
+    const auto lookup = WaitFor(loader, Request("car.xoma"));
+
+    ASSERT_EQ(lookup.status, ModelStatus::kReady);
+    EXPECT_EQ(lookup.model->bounds.max.z, 5.0F) << "loaded again, since the asset file changed after it was read";
+}
+
+TEST_F(AssetLoaderSessionTest, IsIdleOnceTheNewSessionHasItsModelsThoughAnEndedSessionStillLoads) {
+    test::WriteAsset(directory_.Path() / "old.xoma", AssetWithoutMaterialMapping());
+    test::WriteAsset(directory_.Path() / "new.xoma", AssetWithoutMaterialMapping());
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const std::unique_ptr<FakeFileStamps, void (*)(FakeFileStamps*)> release(&stamps_, [](FakeFileStamps* stamps) { stamps->Release(); });
+    stamps_.Hold("old.gltf");
+    ASSERT_EQ(loader.TryGet(Request("old.xoma")).status, ModelStatus::kPending);
+    ASSERT_TRUE(stamps_.WaitUntilHolding());
+
+    loader.BeginSession();
+    ASSERT_EQ(WaitFor(loader, Request("new.xoma")).status, ModelStatus::kReady);
+    WaitUntilIdle(loader);  // the worker counts as running a moment longer than its model takes to be ready
+
+    EXPECT_TRUE(loader.IsIdle()) << "the ended session's load does not hold up the new session";
+    stamps_.Release();
 }
 
 TEST_F(AssetLoaderSessionTest, AMaterialFileChangedDuringASessionReloadsEveryModelThatReadItBefore) {
