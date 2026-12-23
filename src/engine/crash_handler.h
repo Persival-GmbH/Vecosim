@@ -17,7 +17,8 @@ namespace vecosim::engine {
  * Scopes nest per thread: every thread that calls into foreign code (the engine thread, and the worker threads of the
  * parallel execution mode) has its own context. The context is published through a thread-local atomic pointer to
  * the scope's own copy of the text, so the crash handler, which runs on the thread that crashed, can read it without
- * allocating.
+ * allocating. For a crash on a thread without a scope, e.g. one an FMU started itself, the handler names the contexts of
+ * all threads that are inside a scope (CrashContextOfThread()).
  */
 class CrashScope {
    public:
@@ -42,6 +43,16 @@ class CrashScope {
 
 /// @return The context of the calling thread's innermost CrashScope, or null if there is none. Async-signal-safe.
 const char* CurrentCrashContext() noexcept;
+
+/**
+ * @brief The context the crash handler names for a crash on the calling thread: the thread's own context, else the
+ * contexts of all threads that are inside a CrashScope, joined with " or ". The second case is a crash on a thread
+ * that Vecosim did not start, e.g. a thread of an FMU, while one or more FMU calls run. Async-signal-safe.
+ * @param buffer Receives the joined contexts, NUL-terminated and truncated to fit; not used for the thread's own one.
+ * @param capacity Size of the buffer.
+ * @return The context, or null if no thread is inside a CrashScope.
+ */
+const char* CrashContextOfThread(char* buffer, std::size_t capacity) noexcept;
 
 /// Size of the buffer FormatCrashLine() needs for any context: longer contexts are truncated.
 inline constexpr std::size_t kCrashLineCapacity = 1024;

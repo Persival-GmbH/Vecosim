@@ -58,7 +58,8 @@ enum class RunResult : std::uint8_t {
  * a time on the thread of Run(). Every node receives the same inputs in both modes, because within a tick a node
  * only depends on nodes of lower levels (ExecutionPlan::levels); deterministic nodes therefore produce the same
  * outputs. The results of a level are processed in the plan's order after all its nodes have stepped: outputs are
- * stored, messages delivered to the event-driven nodes, and failures reported. A failure stops the run after the level,
+ * stored, messages delivered to the event-driven nodes, and failed steps reported. What a node reports itself during
+ * its step (e.g. an FMU's log messages) arrives while it steps, so reports of nodes of one level may interleave. A failure stops the run after the level,
  * so other nodes of the level have stepped as well. Event-driven nodes receive the same messages in both modes, but
  * the messages of different producers may come in another order within a tick. The stop flag is checked before
  * every level instead of before every node.

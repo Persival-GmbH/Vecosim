@@ -350,10 +350,9 @@ TEST(SsdReaderTest, RejectsUnknownSettings) {
 
 TEST(SsdReaderTest, ReadsTheExecutionSettings) {
     const std::string annotation =
-        "<ssd:Annotations><ssc:Annotation type=\"de.persival.vecosim\"><vc:Component stepSize=\"0.1\" excludeFromParallelExecution=\"1\"/></ssc:Annotation></ssd:Annotations>";
-    const std::string experiment =
-        "<ssd:DefaultExperiment><ssd:Annotations><ssc:Annotation type=\"de.persival.vecosim\"><vc:Experiment execution=\"parallel\"/></ssc:Annotation>"
-        "</ssd:Annotations></ssd:DefaultExperiment>";
+        R"(<ssd:Annotations><ssc:Annotation type="de.persival.vecosim"><vc:Component stepSize="0.1" excludeFromParallelExecution="1"/></ssc:Annotation></ssd:Annotations>)";
+    const std::string experiment = R"(<ssd:DefaultExperiment><ssd:Annotations><ssc:Annotation type="de.persival.vecosim"><vc:Experiment execution="parallel"/></ssc:Annotation>)"
+                                   "</ssd:Annotations></ssd:DefaultExperiment>";
     const SsdReadResult result = Parse(Ssd(Fmu("source", Triple("OSMPSensorViewOut", "output"), annotation), "", experiment));
     ASSERT_TRUE(result.document);
     EXPECT_TRUE(result.document->components[0].exclude_from_parallel);
@@ -368,10 +367,9 @@ TEST(SsdReaderTest, ReadsTheExecutionSettings) {
 
 TEST(SsdReaderTest, RejectsUnknownExecutionSettings) {
     const std::string annotation =
-        "<ssd:Annotations><ssc:Annotation type=\"de.persival.vecosim\"><vc:Component excludeFromParallelExecution=\"maybe\"/></ssc:Annotation></ssd:Annotations>";
-    const std::string experiment =
-        "<ssd:DefaultExperiment><ssd:Annotations><ssc:Annotation type=\"de.persival.vecosim\"><vc:Experiment execution=\"threaded\"/></ssc:Annotation>"
-        "</ssd:Annotations></ssd:DefaultExperiment>";
+        R"(<ssd:Annotations><ssc:Annotation type="de.persival.vecosim"><vc:Component excludeFromParallelExecution="maybe"/></ssc:Annotation></ssd:Annotations>)";
+    const std::string experiment = R"(<ssd:DefaultExperiment><ssd:Annotations><ssc:Annotation type="de.persival.vecosim"><vc:Experiment execution="threaded"/></ssc:Annotation>)"
+                                   "</ssd:Annotations></ssd:DefaultExperiment>";
     const SsdReadResult result = Parse(Ssd(Fmu("source", Triple("OSMPSensorViewOut", "output"), annotation), "", experiment));
     EXPECT_FALSE(result.document);
     EXPECT_TRUE(HasReport(result.reports, Severity::kError, "execution mode \"threaded\""));

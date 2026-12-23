@@ -214,9 +214,9 @@ TEST(ParallelSimulationTest, AFailingNodeStopsTheRunAfterItsLevel) {
         TestSystem system;
         system.Add("source", Rational(1, 10), {}, {"view"});
         FakeNode& failing = system.Add("failing", Rational(1, 10), {"view"});
-        FakeNode& other = system.Add("other", Rational(1, 10), {"view"});
-        FakeNode& consumer = system.Add("consumer", Rational(1, 10), {"in"});
-        FakeNode& writer = system.AddBuiltIn("writer");
+        const FakeNode& other = system.Add("other", Rational(1, 10), {"view"});
+        const FakeNode& consumer = system.Add("consumer", Rational(1, 10), {"in"});
+        const FakeNode& writer = system.AddBuiltIn("writer");
         system.Connect("source", "view", "failing", "view");
         system.Connect("source", "view", "other", "view");
         system.Connect("failing", "out", "consumer", "in");
@@ -283,8 +283,8 @@ TEST(ParallelSimulationTest, AFailingInitializationOnAWorkerShutsDownEveryNode) 
 TEST(ParallelSimulationTest, AStopIsCheckedBeforeEveryLevel) {
     TestSystem system;
     FakeNode& source = system.Add("source", Rational(1, 10), {}, {"view"});
-    FakeNode& a = system.Add("a", Rational(1, 10), {"view"});
-    FakeNode& b = system.Add("b", Rational(1, 10), {"view"});
+    const FakeNode& a = system.Add("a", Rational(1, 10), {"view"});
+    const FakeNode& b = system.Add("b", Rational(1, 10), {"view"});
     system.Connect("source", "view", "a", "view");
     system.Connect("source", "view", "b", "view");
     source.on_step = [&source, &system](const StepCall& call) {
@@ -307,7 +307,7 @@ TEST(ParallelSimulationTest, AFinishingNodeEndsTheRunAsInTheSequentialMode) {
         TestSystem system;
         system.Add("source", Rational(1, 10), {}, {"view"});
         FakeNode& a = system.Add("a", Rational(1, 10), {"view"});
-        FakeNode& b = system.Add("b", Rational(1, 10), {"view"});
+        const FakeNode& b = system.Add("b", Rational(1, 10), {"view"});
         system.Connect("source", "view", "a", "view");
         system.Connect("source", "view", "b", "view");
         a.on_step = [&a](const StepCall& call) { return StepOutcome {call.time == Rational(3, 10) ? StepStatus::kFinished : StepStatus::kOk, a.DefaultOutputs(call.time)}; };
