@@ -141,7 +141,9 @@ struct SceneViewRenderer::State {
             for (const auto& wheel_node : model->wheel_nodes) {
                 animatable_nodes.push_back(wheel_node.node);
             }
-            auto compressed_images = std::shared_ptr<const texture::CompressedImages>(model, &model->compressed_images);
+            // Shares the ownership of gltf rather than of model, so the GPU copy keeps the model alive through one
+            // control block only, however gltf holds it.
+            auto compressed_images = std::shared_ptr<const texture::CompressedImages>(gltf, &model->compressed_images);
             auto gpu_model = render::GpuModel::Create(std::move(gltf), nullptr, animatable_nodes, std::move(compressed_images));
             if (gpu_model && gpu_model->HasDrawablePrimitives()) {
                 gpu_model->SetFalseColors(FalseColorsOf(*model));
