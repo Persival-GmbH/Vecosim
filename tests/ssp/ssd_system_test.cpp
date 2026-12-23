@@ -78,6 +78,24 @@ TEST(SsdSystemTest, UsesDefaultsForMissingSettings) {
     EXPECT_EQ(model.stop_time, Rational(1, 3));
     EXPECT_EQ(model.end_type, cosim::EndType::kFirstComponent);
     EXPECT_EQ(model.pacing, cosim::PacingMode::kUnlimited);
+    EXPECT_EQ(model.execution, cosim::ExecutionMode::kSequential);
+}
+
+TEST(SsdSystemTest, ConvertsTheExecutionSettingsBothWays) {
+    SsdDocument document = AllFeatures();
+    document.experiment.execution = cosim::ExecutionMode::kParallel;
+    document.components[1].exclude_from_parallel = true;
+
+    const cosim::SystemModel model = ToSystemModel(document, "x.ssd");
+    EXPECT_EQ(model.execution, cosim::ExecutionMode::kParallel);
+    EXPECT_FALSE(model.nodes[0].exclude_from_parallel);
+    EXPECT_TRUE(model.nodes[1].exclude_from_parallel);
+
+    const SsdDocument again = FromSystemModel(model);
+    EXPECT_EQ(again.experiment.execution, cosim::ExecutionMode::kParallel);
+    EXPECT_TRUE(again.components[1].exclude_from_parallel);
+    // The default is not written.
+    EXPECT_FALSE(FromSystemModel(ToSystemModel(AllFeatures(), "x.ssd")).experiment.execution);
 }
 
 TEST(SsdSystemTest, RefusesAnInvalidDocument) {
@@ -107,6 +125,7 @@ void ExpectSameNodes(const cosim::SystemModel& again, const cosim::SystemModel& 
         }
         EXPECT_EQ(again.nodes[i].geometry.has_value(), model.nodes[i].geometry.has_value());
         EXPECT_EQ(again.nodes[i].ground_truth_input, model.nodes[i].ground_truth_input);
+        EXPECT_EQ(again.nodes[i].exclude_from_parallel, model.nodes[i].exclude_from_parallel);
     }
 }
 

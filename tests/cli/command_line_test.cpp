@@ -47,20 +47,22 @@ TEST(CommandLineTest, RunWithoutOptionsUsesTheDefaults) {
 
 TEST(CommandLineTest, ReadsEveryOption) {
     const CommandLine command_line =
-        Parsed({"run", "--end-time", "2.5", "--pacing", "realtime", "--output-dir", "out dir", "--log-file", "run.log", "--verbose", "systems/a b.ssd"});
+        Parsed({"run", "--end-time", "2.5", "--pacing", "realtime", "--execution", "parallel", "--output-dir", "out dir", "--log-file", "run.log", "--verbose", "systems/a b.ssd"});
 
     EXPECT_EQ(command_line.system, std::filesystem::path("systems/a b.ssd"));
     EXPECT_EQ(command_line.end_time, cosim::Rational(5, 2));
     EXPECT_EQ(command_line.pacing, cosim::PacingMode::kRealTimeLimited);
+    EXPECT_EQ(command_line.execution, cosim::ExecutionMode::kParallel);
     EXPECT_EQ(command_line.output_dir, std::filesystem::path("out dir"));
     EXPECT_EQ(command_line.log_file, std::filesystem::path("run.log"));
     EXPECT_EQ(command_line.verbosity, Verbosity::kVerbose);
 }
 
 TEST(CommandLineTest, ValuesMayFollowAnEqualsSign) {
-    const CommandLine command_line = Parsed({"run", "s.ssd", "--end-time=1/3", "--pacing=unlimited", "--quiet"});
+    const CommandLine command_line = Parsed({"run", "s.ssd", "--end-time=1/3", "--pacing=unlimited", "--execution=sequential", "--quiet"});
 
     EXPECT_EQ(command_line.end_time, cosim::Rational(1, 3));
+    EXPECT_EQ(command_line.execution, cosim::ExecutionMode::kSequential);
     EXPECT_EQ(command_line.pacing, cosim::PacingMode::kUnlimited);
     EXPECT_EQ(command_line.verbosity, Verbosity::kQuiet);
 }
@@ -121,6 +123,15 @@ TEST(CommandLineTest, ReportsInvalidPacing) {
     EXPECT_TRUE(Contains(error.hint, "unlimited"));
 }
 
+TEST(CommandLineTest, ReportsAnInvalidExecutionMode) {
+    const report::Report error = Error({"run", "s.ssd", "--execution", "threads"});
+    EXPECT_TRUE(Contains(error.message, "execution mode \"threads\""));
+    EXPECT_TRUE(Contains(error.hint, "sequential"));
+    EXPECT_TRUE(Contains(error.hint, "parallel"));
+    EXPECT_TRUE(Contains(Error({"run", "s.ssd", "--execution"}).hint, "--execution parallel"));
+    EXPECT_FALSE(Parsed({"run", "s.ssd"}).execution);
+}
+
 TEST(CommandLineTest, ReportsContradictionsAndRepeats) {
     EXPECT_TRUE(Contains(Error({"run", "s.ssd", "--quiet", "--verbose"}).message, "exclude"));
     EXPECT_TRUE(Contains(Error({"run", "s.ssd", "--end-time", "1", "--end-time=2"}).message, "more than once"));
@@ -130,7 +141,7 @@ TEST(CommandLineTest, ReportsContradictionsAndRepeats) {
 
 TEST(CommandLineTest, HelpTextNamesEveryOptionAndExitCode) {
     const std::string help = HelpText();
-    for (const char* part : {"run <system.ssd>", "--end-time", "--pacing", "--output-dir", "--log-file", "--quiet", "--verbose", "--version", "130"}) {
+    for (const char* part : {"run <system.ssd>", "--end-time", "--pacing", "--execution", "--output-dir", "--log-file", "--quiet", "--verbose", "--version", "130"}) {
         EXPECT_TRUE(Contains(help, part)) << part;
     }
 }

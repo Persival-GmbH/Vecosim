@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <functional>
 #include <limits>
 #include <optional>
 #include <set>
@@ -15,6 +16,7 @@
 #include "cosim/cosim_error.h"
 #include "cosim/pacer.h"
 #include "cosim/run_control.h"
+#include "cosim/worker_thread.h"
 
 namespace vecosim::cosim {
 
@@ -94,16 +96,42 @@ class Simulation::Runner {
                 lifecycle_order_.push_back(node);
             }
         }
+        workers_.resize(infos_->size());
     }
 
-    /// Order of Initialize() and FinishInitialization(); Shutdown() runs in reverse.
-    [[nodiscard]] const std::vector<std::size_t>& LifecycleOrder() const { return lifecycle_order_; }
-
     RunResult Execute() {
+        if (settings_->execution == ExecutionMode::kParallel) {
+            // Here rather than in the constructor, so that a thread that cannot be started is reported like any failure.
+            // Nodes without a worker so far have not been initialized, so their Shutdown() on this thread is fine.
+            for (const std::size_t node : plan_->order) {
+                if (!(*nodes_)[node]->ExcludedFromParallelExecution()) {
+                    workers_[node] = std::make_unique<WorkerThread>();
+                }
+            }
+            ReportParallelExecution();
+        }
         if (const auto result = Initialize()) {
             return *result;
         }
         return Loop();
+    }
+
+    /// Shuts every node down in reverse lifecycle order, each on its own thread.
+    void ShutdownAll() noexcept {
+        for (auto node = lifecycle_order_.rbegin(); node != lifecycle_order_.rend(); ++node) {
+            Node& target = *(*nodes_)[*node];
+            WorkerThread* worker = workers_[*node].get();
+            if (worker == nullptr) {
+                target.Shutdown();
+                continue;
+            }
+            try {
+                worker->Run([&target] { target.Shutdown(); });
+            } catch (...) {
+                // Only if the task cannot be handed over (out of memory): the node is still released, on this thread.
+                target.Shutdown();
+            }
+        }
     }
 
    private:
@@ -126,6 +154,29 @@ class Simulation::Runner {
 
     report::Reporter& Reporter() { return *simulation_->reporter_; }
 
+    // Makes a call of a node on the node's thread: its worker in the parallel mode, else this thread.
+    void OnNodeThread(const std::size_t node, const std::function<void()>& call) {
+        if (WorkerThread* worker = workers_[node].get()) {
+            worker->Run(call);
+        } else {
+            call();
+        }
+    }
+
+    void ReportParallelExecution() {
+        std::string excluded;
+        for (const std::size_t node : plan_->order) {
+            if (!workers_[node]) {
+                excluded += (excluded.empty() ? "" : ", ") + (*infos_)[node].name;
+            }
+        }
+        std::string message = "Nodes that do not depend on each other step in parallel.";
+        if (!excluded.empty()) {
+            message += " Stepped alone: " + excluded + ".";
+        }
+        Reporter().Submit(report::Report {report::Severity::kInfo, simulation_->system_name_, std::move(message), ""});
+    }
+
     // Initialization of all nodes; a result if the run ends here.
     std::optional<RunResult> Initialize() {
         const InitContext context {settings_->start_time, settings_->stop_time};
@@ -133,7 +184,7 @@ class Simulation::Runner {
             if (control_->StopRequested()) {
                 return ReportInterrupted(settings_->start_time);
             }
-            if (!Guarded(node, "during initialization", [&] { (*nodes_)[node]->Initialize(context); })) {
+            if (!Guarded(node, "during initialization", [&] { OnNodeThread(node, [&] { (*nodes_)[node]->Initialize(context); }); })) {
                 return RunResult::kFailed;
             }
         }
@@ -145,7 +196,7 @@ class Simulation::Runner {
             // connections).
             const std::vector<OsiBufferPtr> inputs = CurrentInputs(node);
             std::vector<OsiBufferPtr> outputs;
-            if (!Guarded(node, "at the end of initialization", [&] { outputs = (*nodes_)[node]->FinishInitialization(inputs); })) {
+            if (!Guarded(node, "at the end of initialization", [&] { OnNodeThread(node, [&] { outputs = (*nodes_)[node]->FinishInitialization(inputs); }); })) {
                 return RunResult::kFailed;
             }
             // Initial outputs are held, but not delivered as messages: the producer has not stepped yet.
@@ -171,21 +222,13 @@ class Simulation::Runner {
                 return ReportInterrupted(time);
             }
             tick_deliveries_.clear();
-            bool any_finished = false;
-            for (const std::size_t node : plan_->order) {
-                if (!FiresAt(node, tick)) {
-                    continue;
-                }
-                if (control_->StopRequested()) {
-                    return ReportInterrupted(time);
-                }
-                const std::optional<bool> finished = StepNode(node, time);
-                if (!finished) {
-                    return RunResult::kFailed;
-                }
-                any_finished = any_finished || *finished;
-                stepped_any = true;
+            TickState state;
+            const std::optional<RunResult> ended = settings_->execution == ExecutionMode::kParallel ? StepLevels(tick, time, state) : StepInOrder(tick, time, state);
+            if (ended) {
+                return *ended;
             }
+            stepped_any = stepped_any || state.stepped_any;
+            const bool any_finished = state.any_finished;
             if (!EndTick(time)) {
                 return RunResult::kFailed;
             }
@@ -195,6 +238,132 @@ class Simulation::Runner {
             tick += 1;
         }
     }
+
+    struct TickState {
+        bool stepped_any = false;   // a node stepped in this tick
+        bool any_finished = false;  // a node finished in this tick
+    };
+
+    // Sequential mode: the firing nodes one after another in the plan's order. A result if the run ends.
+    std::optional<RunResult> StepInOrder(const std::int64_t tick, const Rational& time, TickState& state) {
+        for (const std::size_t node : plan_->order) {
+            if (const std::optional<RunResult> ended = StepAlone(node, tick, time, state)) {
+                return ended;
+            }
+        }
+        return std::nullopt;
+    }
+
+    // Steps a node if it fires at the tick, on its own thread and alone. A result if the run ends.
+    std::optional<RunResult> StepAlone(const std::size_t node, const std::int64_t tick, const Rational& time, TickState& state) {
+        if (!FiresAt(node, tick)) {
+            return std::nullopt;
+        }
+        if (control_->StopRequested()) {
+            return ReportInterrupted(time);
+        }
+        const std::optional<bool> finished = StepNode(node, time);
+        if (!finished) {
+            return RunResult::kFailed;
+        }
+        state.any_finished = state.any_finished || *finished;
+        state.stepped_any = true;
+        return std::nullopt;
+    }
+
+    // Parallel mode: level by level, the firing nodes of a level at the same time, then the excluded ones alone. A
+    // result if the run ends.
+    std::optional<RunResult> StepLevels(const std::int64_t tick, const Rational& time, TickState& state) {
+        for (const std::vector<std::size_t>& level : plan_->levels) {
+            std::vector<std::size_t> together;
+            std::vector<std::size_t> alone;
+            for (const std::size_t node : level) {
+                if (FiresAt(node, tick)) {
+                    (workers_[node] ? together : alone).push_back(node);
+                }
+            }
+            if (together.size() == 1) {
+                alone.insert(alone.begin(), together.front());  // nothing to run it with
+                together.clear();
+            }
+            if (!together.empty()) {
+                if (control_->StopRequested()) {
+                    return ReportInterrupted(time);
+                }
+                if (const std::optional<RunResult> ended = StepTogether(together, time, state)) {
+                    return ended;
+                }
+            }
+            for (const std::size_t node : alone) {
+                if (const std::optional<RunResult> ended = StepAlone(node, tick, time, state)) {
+                    return ended;
+                }
+            }
+        }
+        return std::nullopt;
+    }
+
+    // Steps nodes with workers at the same time, then processes their results in the given order. A result if the run
+    // ends.
+    std::optional<RunResult> StepTogether(const std::vector<std::size_t>& together, const Rational& time, TickState& state) {
+        // No node of a level reads an output of another one of the same level, so all inputs can be taken first.
+        std::vector<std::vector<OsiBufferPtr>> inputs;
+        inputs.reserve(together.size());
+        for (const std::size_t node : together) {
+            inputs.push_back(CurrentInputs(node));
+        }
+        std::vector<StepOutcome> outcomes(together.size());
+        std::vector<std::exception_ptr> errors(together.size());
+        std::size_t started = 0;
+        try {
+            for (; started < together.size(); ++started) {
+                const std::size_t node = together[started];
+                workers_[node]->Start(
+                    [this, node, &time, &input = inputs[started], &outcome = outcomes[started]] { outcome = (*nodes_)[node]->Step(input, time, periods_[node]); });
+            }
+        } catch (...) {
+            // A task could not be handed over (out of memory): the started steps still end before their data goes.
+            WaitAll(together, started, errors);
+            throw;
+        }
+        WaitAll(together, started, errors);
+
+        bool failed = false;
+        for (std::size_t index = 0; index < together.size(); ++index) {
+            const std::size_t node = together[index];
+            const std::string action = StepAction(time);
+            const std::exception_ptr& error = errors[index];
+            if (!Guarded(node, action, [&error] {
+                    if (error) {
+                        std::rethrow_exception(error);
+                    }
+                })) {
+                failed = true;
+                continue;
+            }
+            const std::optional<bool> finished = CompleteStep(node, time, action, std::move(outcomes[index]));
+            if (!finished) {
+                failed = true;
+                continue;
+            }
+            state.any_finished = state.any_finished || *finished;
+            state.stepped_any = true;
+        }
+        return failed ? std::optional<RunResult>(RunResult::kFailed) : std::nullopt;
+    }
+
+    // Waits for the first count steps of StepTogether() and keeps what they threw.
+    void WaitAll(const std::vector<std::size_t>& together, const std::size_t count, std::vector<std::exception_ptr>& errors) {
+        for (std::size_t index = 0; index < count; ++index) {
+            try {
+                workers_[together[index]]->Wait();
+            } catch (...) {
+                errors[index] = std::current_exception();
+            }
+        }
+    }
+
+    static std::string StepAction(const Rational& time) { return "in the step at t = " + FormatSeconds(time); }
 
     // Waits before a tick while paused and for the pacer; false if a stop was requested.
     bool AwaitTick(Pacer& pacer, const Rational& time) {
@@ -291,14 +460,20 @@ class Simulation::Runner {
         return inputs;
     }
 
-    // Steps one node; returns whether it finished, or no value on failure.
+    // Steps one node on its thread; returns whether it finished, or no value on failure.
     std::optional<bool> StepNode(const std::size_t node, const Rational& time) {
         const std::vector<OsiBufferPtr> inputs = CurrentInputs(node);
         StepOutcome outcome;
-        const std::string action = "in the step at t = " + FormatSeconds(time);
-        if (!Guarded(node, action, [&] { outcome = (*nodes_)[node]->Step(inputs, time, periods_[node]); })) {
+        const std::string action = StepAction(time);
+        if (!Guarded(node, action, [&] { OnNodeThread(node, [&] { outcome = (*nodes_)[node]->Step(inputs, time, periods_[node]); }); })) {
             return std::nullopt;
         }
+        return CompleteStep(node, time, action, std::move(outcome));
+    }
+
+    // Handles the outcome of a step: failure, outputs, messages, finish. Returns whether the node finished, or no value
+    // on failure.
+    std::optional<bool> CompleteStep(const std::size_t node, const Rational& time, const std::string& action, StepOutcome outcome) {
         if (outcome.status == StepStatus::kError || outcome.status == StepStatus::kFatal) {
             Reporter().Submit(report::Report {report::Severity::kError, (*infos_)[node].name,
                                               (*infos_)[node].name + " failed " + action + " (status " + StatusName(outcome.status) + ").", kSeeNodeMessages});
@@ -371,6 +546,9 @@ class Simulation::Runner {
     std::vector<Rational> periods_;  // [node]: the period; zero for event-driven nodes
     std::vector<std::size_t> lifecycle_order_;
     std::vector<PortIndex> tick_deliveries_;  // event-driven inputs that received a message in the current tick
+    // [node]: the worker thread that makes every call of the node in the parallel mode; null: the thread of Run().
+    // Declared last, so the threads end before anything a task could use goes.
+    std::vector<std::unique_ptr<WorkerThread>> workers_;
 };
 
 Simulation::Simulation(std::vector<std::unique_ptr<Node>> nodes, std::vector<Connection> connections, const RunSettings& settings, report::Reporter& reporter, Clock& clock,
@@ -399,6 +577,9 @@ RunResult Simulation::Run(RunControl& control) {
     has_run_ = true;
     Runner runner(*this, control);  // if this throws, no node has been initialized yet
 
+    // Initialize() and FinishInitialization() in lifecycle order: the plan's order, then the event-driven nodes in
+    // element order; Shutdown() in reverse.
+
     // Shuts every node down in reverse order on every way out of this function, including exceptions.
     struct ShutdownGuard {
         ShutdownGuard(const ShutdownGuard&) = delete;
@@ -406,17 +587,12 @@ RunResult Simulation::Run(RunControl& control) {
         ShutdownGuard& operator=(const ShutdownGuard&) = delete;
         ShutdownGuard& operator=(ShutdownGuard&&) = delete;
 
-        ~ShutdownGuard() {
-            for (auto node = order->rbegin(); node != order->rend(); ++node) {
-                (*nodes)[*node]->Shutdown();
-            }
-        }
+        ~ShutdownGuard() { runner->ShutdownAll(); }
 
-        const std::vector<std::size_t>* order;
-        std::vector<std::unique_ptr<Node>>* nodes;
+        Runner* runner;
     };
 
-    const ShutdownGuard guard {&runner.LifecycleOrder(), &nodes_};
+    const ShutdownGuard guard {&runner};
 
     try {
         return runner.Execute();

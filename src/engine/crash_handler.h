@@ -14,8 +14,10 @@ namespace vecosim::engine {
  * @brief Names the call the engine is about to make into foreign code, e.g. "camera: fmi2DoStep at t = 0.3 s", for
  * the crash handler. Restores the previous context on destruction.
  *
- * Scopes nest and are meant for the engine thread, which makes every FMU call. The context is published through
- * an atomic pointer to the scope's own copy of the text, so the crash handler can read it without allocating.
+ * Scopes nest per thread: every thread that calls into foreign code (the engine thread, and the worker threads of the
+ * parallel execution mode) has its own context. The context is published through a thread-local atomic pointer to
+ * the scope's own copy of the text, so the crash handler, which runs on the thread that crashed, can read it without
+ * allocating.
  */
 class CrashScope {
    public:
@@ -38,7 +40,7 @@ class CrashScope {
     const char* previous_;
 };
 
-/// @return The context of the innermost CrashScope, or null if there is none. Async-signal-safe.
+/// @return The context of the calling thread's innermost CrashScope, or null if there is none. Async-signal-safe.
 const char* CurrentCrashContext() noexcept;
 
 /// Size of the buffer FormatCrashLine() needs for any context: longer contexts are truncated.

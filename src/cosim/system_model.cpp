@@ -22,6 +22,7 @@ RunSettings ResolveRunSettings(const SystemModel& system, const RunOverrides& ov
     settings.start_time = system.start_time;
     settings.stop_time = overrides.stop_time ? overrides.stop_time : system.stop_time;
     settings.end_type = overrides.end_type.value_or(system.end_type);
+    settings.execution = overrides.execution.value_or(system.execution);
     if (overrides.pacing) {
         settings.pacing = *overrides.pacing;
     } else if (headless) {

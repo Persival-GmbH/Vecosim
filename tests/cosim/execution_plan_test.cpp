@@ -247,5 +247,35 @@ TEST(ExecutionPlanTest, DescribesConnections) {
     EXPECT_EQ(DescribeConnection({Fmu("camera", Rational(1, 30), {}, {"SensorDataOut"}), BuiltIn("writer")}, Link(0, 0, 1, 0)), "camera.SensorDataOut -> writer.in");
 }
 
+// Levels group the nodes that do not depend on each other: two sensors on one source share a level, a consumer of
+// both is one level further, and an independent source is on the first level.
+TEST(ExecutionPlanTest, LevelsGroupNodesByTheirLongestChainOfConnections) {
+    // 0: fusion (a, b), 1: sensor a (view), 2: source, 3: sensor b (view), 4: other source, 5: writer
+    const ExecutionPlan plan = Build({Fmu("fusion", Rational(1, 10), {"a", "b"}), Fmu("a", Rational(1, 10), {"view"}), Fmu("source", Rational(1, 10)),
+                                      Fmu("b", Rational(1, 20), {"view"}), Fmu("other", Rational(1, 10)), BuiltIn("writer")},
+                                     {Link(2, 0, 1, 0), Link(2, 0, 3, 0), Link(1, 0, 0, 0), Link(3, 0, 0, 1), Link(0, 0, 5, 0)});
+
+    EXPECT_EQ(plan.order, (std::vector<std::size_t> {2, 1, 3, 0, 4}));
+    EXPECT_EQ(plan.levels, (std::vector<std::vector<std::size_t>> {{2, 4}, {1, 3}, {0}}));
+}
+
+// A chain that is longer on one path puts the node after the longest path.
+TEST(ExecutionPlanTest, ALevelFollowsTheLongestPath) {
+    // source -> a -> b -> sink, source -> sink
+    const ExecutionPlan plan = Build({Fmu("source", Rational(1)), Fmu("a", Rational(1), {"in"}), Fmu("b", Rational(1), {"in"}), Fmu("sink", Rational(1), {"x", "y"})},
+                                     {Link(0, 0, 1, 0), Link(1, 0, 2, 0), Link(2, 0, 3, 0), Link(0, 0, 3, 1)});
+
+    EXPECT_EQ(plan.levels, (std::vector<std::vector<std::size_t>> {{0}, {1}, {2}, {3}}));
+}
+
+// The consumer of a delayed connection comes on a lower level than its producer, as in the order.
+TEST(ExecutionPlanTest, TheConsumerOfADelayedConnectionHasALowerLevel) {
+    // driver -> esmini (delayed back edge) and esmini -> driver
+    const ExecutionPlan plan = Build({Fmu("esmini", Rational(1), {"in"}), Fmu("driver", Rational(1), {"in"})}, {Link(0, 0, 1, 0), Link(1, 0, 0, 0)});
+
+    EXPECT_EQ(plan.delayed_connections, (std::vector<std::size_t> {1}));
+    EXPECT_EQ(plan.levels, (std::vector<std::vector<std::size_t>> {{0}, {1}}));
+}
+
 }  // namespace
 }  // namespace vecosim::cosim

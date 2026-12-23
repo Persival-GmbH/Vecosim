@@ -287,7 +287,7 @@ class SsdWriter {
                 paths += "<vc:Path parameter=\"" + Escape(parameter.name) + "\"/>";
             }
         }
-        if (!component.step_size && !component.ground_truth_input && paths.empty()) {
+        if (!component.step_size && !component.ground_truth_input && !component.exclude_from_parallel && paths.empty()) {
             return {};
         }
         std::string settings = "<vc:Component";
@@ -296,6 +296,9 @@ class SsdWriter {
         }
         if (component.ground_truth_input) {
             settings += " groundTruthInput=\"" + Escape(*component.ground_truth_input) + "\"";
+        }
+        if (component.exclude_from_parallel) {
+            settings += " excludeFromParallelExecution=\"true\"";
         }
         settings += paths.empty() ? "/>" : "><vc:Paths>" + paths + "</vc:Paths></vc:Component>";
         return settings;
@@ -330,7 +333,7 @@ class SsdWriter {
     }
 
     void WriteExperiment(const SsdExperiment& experiment) {
-        const bool has_settings = experiment.end_type || experiment.pacing;
+        const bool has_settings = experiment.end_type || experiment.pacing || experiment.execution;
         if (!experiment.start_time && !experiment.stop_time && !has_settings && experiment.foreign.Empty()) {
             return;
         }
@@ -347,7 +350,7 @@ class SsdWriter {
             return;
         }
         Line(1, start + ">");
-        // Vecosim's settings: the end type and the pacing mode.
+        // Vecosim's settings: the end type, the pacing mode and the execution mode.
         std::string settings;
         if (has_settings) {
             settings = "<vc:Experiment";
@@ -356,6 +359,9 @@ class SsdWriter {
             }
             if (experiment.pacing) {
                 settings += " pacing=\"" + std::string(PacingText(*experiment.pacing)) + "\"";
+            }
+            if (experiment.execution) {
+                settings += " execution=\"" + std::string(ExecutionText(*experiment.execution)) + "\"";
             }
             settings += "/>";
         }

@@ -28,8 +28,10 @@ namespace vecosim::engine {
 
 namespace {
 
-// Read by the crash handler; written by CrashScope on the engine thread. A signal handler can only reach global state.
-std::atomic<const char*> current_context {nullptr};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): read by the signal handler
+// Read by the crash handler; written by CrashScope. A signal handler can only reach global state. One per thread,
+// because FMUs may run on several threads at once (parallel execution mode): a fatal signal is handled on the thread
+// that caused it, which so finds its own context. Constant-initialized, so reading it needs no allocation.
+thread_local std::atomic<const char*> current_context {nullptr};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): read by the signal handler
 // File descriptor of the log file opened for appending; -1 if there is none.
 std::atomic<int> log_descriptor {-1};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): read by the signal handler
 

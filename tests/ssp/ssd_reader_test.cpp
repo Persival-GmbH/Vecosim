@@ -348,6 +348,36 @@ TEST(SsdReaderTest, RejectsUnknownSettings) {
     EXPECT_TRUE(HasReport(Parse(Ssd(SourceAndSensor(), "", openmcx)).reports, Severity::kWarning, "\"later\""));
 }
 
+TEST(SsdReaderTest, ReadsTheExecutionSettings) {
+    const std::string annotation =
+        "<ssd:Annotations><ssc:Annotation type=\"de.persival.vecosim\"><vc:Component stepSize=\"0.1\" excludeFromParallelExecution=\"1\"/></ssc:Annotation></ssd:Annotations>";
+    const std::string experiment =
+        "<ssd:DefaultExperiment><ssd:Annotations><ssc:Annotation type=\"de.persival.vecosim\"><vc:Experiment execution=\"parallel\"/></ssc:Annotation>"
+        "</ssd:Annotations></ssd:DefaultExperiment>";
+    const SsdReadResult result = Parse(Ssd(Fmu("source", Triple("OSMPSensorViewOut", "output"), annotation), "", experiment));
+    ASSERT_TRUE(result.document);
+    EXPECT_TRUE(result.document->components[0].exclude_from_parallel);
+    EXPECT_EQ(result.document->experiment.execution, cosim::ExecutionMode::kParallel);
+    EXPECT_TRUE(result.reports.empty());
+
+    const SsdReadResult plain = Parse(Ssd(SourceAndSensor()));
+    ASSERT_TRUE(plain.document);
+    EXPECT_FALSE(plain.document->experiment.execution);
+    EXPECT_FALSE(plain.document->components[0].exclude_from_parallel);
+}
+
+TEST(SsdReaderTest, RejectsUnknownExecutionSettings) {
+    const std::string annotation =
+        "<ssd:Annotations><ssc:Annotation type=\"de.persival.vecosim\"><vc:Component excludeFromParallelExecution=\"maybe\"/></ssc:Annotation></ssd:Annotations>";
+    const std::string experiment =
+        "<ssd:DefaultExperiment><ssd:Annotations><ssc:Annotation type=\"de.persival.vecosim\"><vc:Experiment execution=\"threaded\"/></ssc:Annotation>"
+        "</ssd:Annotations></ssd:DefaultExperiment>";
+    const SsdReadResult result = Parse(Ssd(Fmu("source", Triple("OSMPSensorViewOut", "output"), annotation), "", experiment));
+    EXPECT_FALSE(result.document);
+    EXPECT_TRUE(HasReport(result.reports, Severity::kError, "execution mode \"threaded\""));
+    EXPECT_TRUE(HasReport(result.reports, Severity::kError, "\"maybe\" of excludeFromParallelExecution"));
+}
+
 TEST(SsdReaderTest, GroupsTriplesIntoOneConnection) {
     const SsdReadResult result = Parse(Ssd(SourceAndSensor(), Link("source", "OSMPSensorViewOut", "sensor", "OSMPSensorViewIn")));
     ASSERT_TRUE(result.document);

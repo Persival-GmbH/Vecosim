@@ -43,6 +43,7 @@ struct FmuNodeParts {
     std::vector<cosim::ParameterValue> parameters;  ///< Parameter values, checked with CheckParameters().
     cosim::Rational period;                         ///< Step size (cosim::ResolvePeriod()).
     bool debug_logging = false;                     ///< Instantiate the FMU with debug logging on (all categories).
+    bool exclude_from_parallel = false;             ///< Step it alone in the parallel execution mode (cosim::NodeModel).
 };
 
 /**
@@ -76,6 +77,8 @@ class FmuNode final : public cosim::Node {
 
     [[nodiscard]] std::optional<cosim::Rational> Period() const override { return period_; }
 
+    [[nodiscard]] bool ExcludedFromParallelExecution() const override { return exclude_from_parallel_; }
+
     /// See the class description. @throws cosim::RuntimeError if an FMI call fails.
     void Initialize(const cosim::InitContext& context) override;
 
@@ -104,6 +107,7 @@ class FmuNode final : public cosim::Node {
     std::vector<cosim::ParameterValue> parameters_;
     cosim::Rational period_;
     bool debug_logging_;
+    bool exclude_from_parallel_;
     report::Reporter* reporter_;
     cosim::Rational start_time_;
     std::vector<cosim::OsiBufferPtr> configurations_;  // kept until the initialization mode is left

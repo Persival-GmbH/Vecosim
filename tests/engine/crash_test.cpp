@@ -103,6 +103,54 @@ TEST(CrashHandlerTest, TruncatesLongContextsButKeepsTheHint) {
     EXPECT_EQ(FormatCrashLine(tiny.data(), 0, "context", "cause"), 0U);
 }
 
+// The folder of the parallel crash test; its own, since CTest may run both crash tests at the same time.
+std::filesystem::path ParallelCrashFolder() { return std::filesystem::path(VECOSIM_ENGINE_TEST_OUTPUT_DIR) / "parallel_crash"; }
+
+// Runs two sources in the parallel mode; the second one crashes on its worker thread. Does not return.
+void RunCrashingParallelSystem() {
+    const std::filesystem::path log = ParallelCrashFolder() / "parallel.log";
+    report::Reporter reporter;
+    reporter.AddSink(std::make_shared<report::LogFileSink>(log, std::vector<std::string> {"Vecosim engine crash test"}));
+    InstallCrashHandler(log);
+    auto system = test::System({test::FmuNode("calm", "TestSource", "1/10"), test::FmuNode("crashing", "TestSource", "1/10", {test::RealParameter("crash_at", 0.3)})}, {}, "1");
+    system.execution = cosim::ExecutionMode::kParallel;
+    EngineOptions options;
+    options.temporary_directory = ParallelCrashFolder() / "tmp";
+    SystemRunner runner(std::move(system), options, reporter);
+    runner.Load();
+    const std::atomic<bool> stop {false};
+    static_cast<void>(runner.Run(stop));
+}
+
+// The crash context is per thread, so a crash on a worker names the FMU that crashed there.
+TEST(CrashTest, ACrashOnAWorkerThreadNamesItsFmu) {
+    std::error_code error;
+    std::filesystem::remove_all(ParallelCrashFolder(), error);
+    std::filesystem::create_directories(ParallelCrashFolder());
+
+    EXPECT_DEATH(std::thread(RunCrashingParallelSystem).join(), "crashing: fmi2DoStep at t = 0\\.2");
+
+    const std::string log = test::ReadFile(ParallelCrashFolder() / "parallel.log");
+    EXPECT_NE(log.find("[Error] crashing: fmi2DoStep at t = 0.2"), std::string::npos) << log;
+
+    if (!HasFailure()) {
+        std::filesystem::remove_all(ParallelCrashFolder(), error);
+    }
+}
+
+TEST(CrashHandlerTest, EveryThreadHasItsOwnContext) {
+    const CrashScope scope("engine");
+    const char* other = "unset";
+    std::thread([&other] {
+        other = CurrentCrashContext();
+        const CrashScope worker("worker");
+        EXPECT_STREQ(CurrentCrashContext(), "worker");
+    }).join();
+
+    EXPECT_EQ(other, nullptr);
+    EXPECT_STREQ(CurrentCrashContext(), "engine");
+}
+
 TEST(CrashHandlerTest, ScopesNestAndRestoreTheContext) {
     EXPECT_EQ(CurrentCrashContext(), nullptr);
     {

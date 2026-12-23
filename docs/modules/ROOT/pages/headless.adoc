@@ -31,6 +31,9 @@ vecosim-cli --help
 |`--pacing <mode>`
 |`unlimited`: as fast as possible (the default). `realtime`: never faster than real time.
 
+|`--execution <mode>`
+|`sequential`: one FMU after another. `parallel`: FMUs that do not depend on each other step at the same time, see xref:running-systems.adoc#execution[Sequential and parallel execution]. Overrides the execution mode of the system, whose default is `sequential`.
+
 |`--output-dir <folder>`
 |Folder for the traces of all trace writers, instead of their own output folders.
 
@@ -53,7 +56,7 @@ vecosim-cli --help
 * Write an option's value after a space or an equals sign: `--end-time 10` or `--end-time=10`.
 * Give each option at most once; `--quiet` and `--verbose` exclude each other.
 * After `--`, every argument is taken as the system file, even if it starts with `-`.
-* A system's stored pacing is ignored; headless runs use `--pacing`.
+* A system's stored pacing is ignored; headless runs use `--pacing`. Its stored execution mode applies unless `--execution` is given.
 
 The command `serve` is used by the Vecosim GUI to start its engine; it is not meant to be used by hand.
 

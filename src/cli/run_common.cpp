@@ -97,6 +97,7 @@ engine::EngineOptions EngineOptionsOf(const CommandLine& command_line, const Cli
     options.headless = headless;
     options.overrides.stop_time = command_line.end_time;
     options.overrides.pacing = command_line.pacing;
+    options.overrides.execution = command_line.execution;
     options.temporary_directory = environment.temporary_directory;
     options.fmu_debug_logging = command_line.verbosity == Verbosity::kVerbose;
     return options;
