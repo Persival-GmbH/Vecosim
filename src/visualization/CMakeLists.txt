@@ -6,6 +6,7 @@
 add_library(vecosim_visualization STATIC
     camera_image.cpp
     detected_objects.cpp
+    gpu_model_eviction.cpp
     lane_boundary.cpp
     object_animation.cpp
     point_cloud_style.cpp

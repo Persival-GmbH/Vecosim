@@ -53,12 +53,13 @@ void PrepareDraw(const ProgramUniforms& uniforms, const glm::mat4& model_matrix,
 
 }  // namespace
 
-GpuModel::GpuModel(std::shared_ptr<const tinygltf::Model> model, std::shared_ptr<TextureUploader> uploader, const std::vector<int>& animatable_nodes)
+GpuModel::GpuModel(std::shared_ptr<const tinygltf::Model> model, std::shared_ptr<TextureUploader> uploader, const std::vector<int>& animatable_nodes,
+                   std::shared_ptr<const texture::CompressedImages> compressed_images)
     : model_(std::move(model)),
       buffers_(GltfBuffersGenerator::BuildBufferAndArrayObjects(*model_, &warnings_)),
       mesh_nodes_(CollectMeshNodes(*model_, AnimatableNodeFlags(*model_, animatable_nodes))),
       materials_(*model_),
-      textures_(std::make_shared<ModelTextures>(model_, uploader != nullptr ? std::move(uploader) : std::make_shared<GlTextureUploader>())),
+      textures_(std::make_shared<ModelTextures>(model_, uploader != nullptr ? std::move(uploader) : std::make_shared<GlTextureUploader>(), std::move(compressed_images))),
       plan_(PlanMeshDraws(*model_, mesh_nodes_)),
       skin_joint_offsets_(SkinJointOffsets(*model_)),
       has_blend_primitives_(AnyBlendPrimitive(buffers_, materials_)) {
@@ -70,11 +71,13 @@ GpuModel::GpuModel(std::shared_ptr<const tinygltf::Model> model, std::shared_ptr
     CreateInstanceBuffers();
 }
 
-std::unique_ptr<GpuModel> GpuModel::Create(std::shared_ptr<const tinygltf::Model> model, std::shared_ptr<TextureUploader> uploader, const std::vector<int>& animatable_nodes) {
+std::unique_ptr<GpuModel> GpuModel::Create(std::shared_ptr<const tinygltf::Model> model, std::shared_ptr<TextureUploader> uploader, const std::vector<int>& animatable_nodes,
+                                           std::shared_ptr<const texture::CompressedImages> compressed_images) {
     if (model == nullptr) {
         return nullptr;
     }
-    return std::unique_ptr<GpuModel>(new GpuModel(std::move(model), std::move(uploader), animatable_nodes));  // NOLINT(cppcoreguidelines-owning-memory): private constructor
+    return std::unique_ptr<GpuModel>(
+        new GpuModel(std::move(model), std::move(uploader), animatable_nodes, std::move(compressed_images)));  // NOLINT(cppcoreguidelines-owning-memory): private constructor
 }
 
 std::vector<glm::mat4> GpuModel::PoseAnimatedNodes(const ModelPose& pose) const {

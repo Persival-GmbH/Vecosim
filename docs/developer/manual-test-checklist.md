@@ -93,3 +93,17 @@ Vecosim version: ________ Tester: ________ Date: ________
 | 4.7 | Headless in a terminal: `vecosim-cli run <installed examples>/systems/two_vehicles/two_vehicles.ssd --output-dir <writable folder>` | Exit code 0; "esmini has finished"; one SensorView trace in the folder | [ ] | [ ] |
 | 4.8 | Look into the installation: `fmus` and `licenses` | `esmini.fmu`; `lidar_32layer.fmu` with `lidar_32layer_LICENSE.md` next to it and in the license folder; `THIRD-PARTY-NOTICES.txt` lists the lidar under "Bundled sensor models" | [ ] | [ ] |
 | 4.9 | Ubuntu 24.04 GNOME **Wayland** session: start Vecosim from the application menu, open the example trace, then look at the log file (Help menu or `~/.local/state/vecosim/logs`); start it again with `QT_QPA_PLATFORM=wayland vecosim` | The header says `Qt platform: xcb` and an Info message says Vecosim runs on XWayland because of GNOME bug mutter#3552; with the variable, the header says `wayland` and the message is missing. Tooltips and menus work in both | [ ] | n/a |
+
+## 5. 3D models across traces and runs
+
+Work on a copy of the example models (or of a large environment of your own) and a trace that references it; never
+edit the files of the installation.
+
+| # | Check | Expected | Linux | Windows |
+|---|---|---|---|---|
+| 5.1 | Open a trace with a large environment (Help > Open Example Trace, or your own), wait until it is drawn; open the same trace again (File > Open OSI Trace...) | The second time, the environment is drawn at once, without the wait for loading and texture upload; OpenMATERIAL 3D warnings of the trace, if any, are shown again | [ ] | [ ] |
+| 5.2 | Run "Two vehicles" (F5) twice | In the second run, the environment and the vehicles are drawn from the first frame | [ ] | [ ] |
+| 5.3 | With the trace open, change a texture of the environment in an image editor (or replace it with another image) and save it; open the trace again | The environment is loaded again and shows the changed texture | [ ] | [ ] |
+| 5.4 | Rename the environment's `.gltf` file, open the trace again; rename it back, open the trace again | First an error names the missing file and the environment is missing; then it is drawn again | [ ] | [ ] |
+| 5.5 | Keep a copy of the environment's `.gltf` file; in the file, change one digit of a material's `baseColorFactor` (same length, e.g. `0.8` to `0.2`) and give it the copy's modification time (Linux: `touch -r <copy> <file>`; Windows PowerShell: `(Get-Item <file>).LastWriteTime = (Get-Item <copy>).LastWriteTime`); open the trace again, then choose View > Reload 3D Models | Opening again still shows the old color (size and time are unchanged); after Reload 3D Models the new color is shown | [ ] | [ ] |
+| 5.6 | View > Reload 3D Models during a live run and while nothing is shown | The models disappear for a moment and are loaded again; the run goes on; nothing happens without a scene | [ ] | [ ] |

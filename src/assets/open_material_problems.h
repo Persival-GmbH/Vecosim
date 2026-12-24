@@ -62,8 +62,8 @@ struct OpenMaterialReportFilter {
  *
  * The asset loader's workers add problems as they find them; once the loading has settled, the GUI side takes one
  * summary report per kind with new files (TakeSummaries()). A summary lists at most kMaxListedFiles files, sorted by
- * path, with the reason for each, and says how many more there are. Each file is reported once per collector, i.e. per
- * session (a new collector is created when a trace is opened), with the first reason added for it: models load lazily
+ * path, with the reason for each, and says how many more there are. Each file is reported once per session (until
+ * ForgetReported(), called when a trace is opened or a run starts), with the first reason added for it: models load lazily
  * as frames need them, so files found after a kind's first summary are reported in a follow-up summary that lists only
  * them ("Further ..."). Files of a kind the filter does not allow stay pending and are reported once it is allowed
  * again. Thread-safe.
@@ -90,6 +90,12 @@ class OpenMaterialProblemCollector {
      * @return One report per kind with pending files, in the order of OpenMaterialProblem.
      */
     std::vector<report::Report> TakeSummaries(const OpenMaterialReportFilter& filter);
+
+    /**
+     * @brief Allows every file to be reported again, e.g. when a new session starts; files not reported yet stay
+     * pending. The next summary of each kind is then a first one again, not a follow-up.
+     */
+    void ForgetReported();
 
     /**
      * @brief Builds the summary report of one kind of problem.

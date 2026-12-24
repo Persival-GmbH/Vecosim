@@ -88,6 +88,8 @@ vecosim_add_gtest(vecosim_core_tests
         platform/example_systems_test.cpp
         platform/example_trace_test.cpp
         platform/utf8_code_page_test.cpp
+        texture/block_compression_test.cpp
+        texture/rgba_image_test.cpp
         weather/weather_conditions_test.cpp
         weather/road_spray_test.cpp
         weather/road_wetness_test.cpp
@@ -117,6 +119,7 @@ vecosim_add_gtest(vecosim_visualization_tests
     SOURCES
         visualization/camera_image_test.cpp
         visualization/detected_objects_test.cpp
+        visualization/gpu_model_eviction_test.cpp
         visualization/lane_boundary_test.cpp
         visualization/object_animation_test.cpp
         visualization/point_cloud_style_test.cpp

@@ -16,6 +16,7 @@ Each text is copied unchanged from the component's source:
 | `glad.txt` | `LICENSE` of glad, tag v0.1.36 (https://github.com/Dav1dde/glad); covers the generated `lib/glad` |
 | `tinygltf.txt` | `lib/tinygltf/LICENSE` |
 | `stb_image.txt` | License section at the end of `lib/tinygltf/stb_image.h` |
+| `stb_dxt.txt` | License section at the end of `lib/stb/stb_dxt.h` |
 | `nlohmann-json.txt` | `lib/json/LICENSE.MIT` |
 | `json-schema-validator.txt` | `lib/json-schema-validator/LICENSE` |
 | `earcut.txt` | `lib/earcut/LICENSE` |

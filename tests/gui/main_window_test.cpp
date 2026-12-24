@@ -402,15 +402,16 @@ class MainWindowTest : public QObject {
         QCOMPARE(actions.at(8)->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_T));
     }
 
-    static void TheMenusAreFileEditAndHelp() {
+    static void TheMenusAreFileEditViewAndHelp() {
         const MainWindow window(std::make_shared<report::Reporter>());
 
         // The playback and simulation actions live on the playback bar and the Orchestration tab, not in menus.
         const auto menus = window.menuBar()->actions();
-        QCOMPARE(menus.size(), 3);
+        QCOMPARE(menus.size(), 4);
         QCOMPARE(menus.at(0)->text(), QStringLiteral("&File"));
         QCOMPARE(menus.at(1)->text(), QStringLiteral("&Edit"));
-        QCOMPARE(menus.at(2)->text(), QStringLiteral("&Help"));
+        QCOMPARE(menus.at(2)->text(), QStringLiteral("&View"));
+        QCOMPARE(menus.at(3)->text(), QStringLiteral("&Help"));
         // Edit: Undo, Redo, Delete, Rename and Select All, with standard shortcuts; disabled without a system.
         const auto edit = menus.at(1)->menu()->actions();
         QCOMPARE(edit.size(), 6);
@@ -419,6 +420,25 @@ class MainWindowTest : public QObject {
         QCOMPARE(edit.at(3)->shortcut(), QKeySequence(QKeySequence::Delete));
         QCOMPARE(edit.at(4)->shortcut(), QKeySequence(Qt::Key_F2));
         QCOMPARE(edit.at(5)->shortcut(), QKeySequence(QKeySequence::SelectAll));
+    }
+
+    static void TheViewMenuReloadsThe3DModels() {
+        auto reporter = std::make_shared<report::Reporter>();
+        // Not shown: the offscreen platform cannot create the 3D view's OpenGL context, and Qt leaks the failed context.
+        const MainWindow window(reporter);
+
+        const auto view = window.menuBar()->actions().at(2)->menu()->actions();
+        QCOMPARE(view.size(), 1);
+        QAction* reload = view.at(0);
+        QCOMPARE(reload->objectName(), QStringLiteral("reload_models"));
+        QCOMPARE(reload->text(), QStringLiteral("&Reload 3D Models"));
+        QVERIFY(reload->isEnabled());
+        QVERIFY(reload->shortcut().isEmpty());
+
+        // Works without anything shown, and again; the models are loaded again on demand.
+        reload->trigger();
+        reload->trigger();
+        QCoreApplication::processEvents();
     }
 
     static void TheLeftMenuKeepsItsWidthAndAlignsItsFields() {

@@ -78,8 +78,14 @@ class SceneView : public QOpenGLWidget {
     /// @brief Removes the scene.
     void Clear();
 
-    /// @brief Forgets all loaded models, e.g. when another trace is opened.
+    /**
+     * @brief Starts a new session, e.g. when another trace is opened: models whose files are unchanged on disk are
+     * kept, changed ones are loaded again (see visualization::SceneViewRenderer::ResetAssets()).
+     */
     void ResetAssets();
+
+    /// @brief Forgets all loaded models and loads them again from disk, then redraws ("Reload 3D Models").
+    void ReloadAssets();
 
     /**
      * @brief Sets the folder of Vecosim's runtime assets (sky lighting data).

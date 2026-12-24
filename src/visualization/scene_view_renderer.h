@@ -30,13 +30,13 @@ namespace vecosim::visualization {
  *
  * Qt-free bridge between the 3D view widget and the render library; its header deliberately does not expose OpenGL,
  * so it can be included next to Qt's OpenGL headers. All methods except the constructor, destructor, SetFrame(), SetFrameSet(),
- * Clear(), ResetAssets(), SetLighting(), SetRenderOptions(), SetVisibility(), SetWarningOptions(),
+ * Clear(), ResetAssets(), ReloadAssets(), SetLighting(), SetRenderOptions(), SetVisibility(), SetWarningOptions(),
  * SetPointCloudStyles(), SetShowOccludedDetections(), SetDetectedObjectOptions(), Labels() and MaxSamples() must be
  * called with the OpenGL context current.
  *
  * The scene colorings other than the default and the ambient one are drawn as false colors. While an OpenMATERIAL 3D coloring is selected and a drawn
  * asset has missing or corrupted OpenMATERIAL 3D materials, MissingOpenMaterialNotice() is reported once per session (a
- * session ends with ResetAssets()). Invalid OpenMATERIAL 3D files are reported as summaries per kind of file (each file once) whenever
+ * session ends with ResetAssets() or ReloadAssets()). Invalid OpenMATERIAL 3D files are reported as summaries per kind of file (each file once) whenever
  * the asset loading has settled (see assets::AssetLoader::TakeOpenMaterialReports()). Both follow the
  * WarningOptions.
  *
@@ -117,8 +117,19 @@ class SceneViewRenderer {
     /// @brief Removes the frame; nothing but the background is drawn.
     void Clear();
 
-    /// @brief Forgets all loaded models, e.g. when another trace is opened; they are reloaded on demand.
+    /**
+     * @brief Starts a new session, e.g. when another trace is opened or a live run starts.
+     *
+     * Loaded models and their GPU copies are kept for the new session as long as their files are unchanged on disk
+     * (see assets::AssetLoader::BeginSession()); changed ones are loaded again, and problems are reported again.
+     */
     void ResetAssets();
+
+    /**
+     * @brief Forgets all loaded models and their GPU copies, so every model is loaded again from disk on demand; also
+     * starts a new session. For changes the file checks of ResetAssets() cannot see.
+     */
+    void ReloadAssets();
 
     /**
      * @brief Sets the folder of Vecosim's runtime assets, which contains the sky lighting data (`sky/`).

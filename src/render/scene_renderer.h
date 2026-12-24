@@ -232,6 +232,13 @@ class SceneRenderer {
     [[nodiscard]] bool TextureUploadsPending() const;
 
     /**
+     * @brief Forgets the queued texture uploads, e.g. when a new session begins and draws other models first.
+     *
+     * Textures already uploaded stay with their models; a model queued again later resumes where it stopped.
+     */
+    void ForgetTextureUploads();
+
+    /**
      * @brief Sets the directory of the sky assets.
      *
      * The directory contains one directory per sky, `clear/`, `partially_cloudy/` and `fully_clouded/`, each with
