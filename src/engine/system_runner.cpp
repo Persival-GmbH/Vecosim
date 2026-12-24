@@ -192,8 +192,9 @@ class SystemRunner::Loader {
                 }
             }
             std::unique_ptr<fmi::Fmu> fmu = fmi::LoadFmu(std::move(archive), std::move(description), model.name, *runner_->reporter_);
-            slot.node = std::make_unique<FmuNode>(FmuNodeParts {model.name, std::move(fmu), std::move(ports), model.parameters, *period, runner_->options_.fmu_debug_logging},
-                                                  *runner_->reporter_);
+            slot.node = std::make_unique<FmuNode>(
+                FmuNodeParts {model.name, std::move(fmu), std::move(ports), model.parameters, *period, runner_->options_.fmu_debug_logging, model.exclude_from_parallel},
+                *runner_->reporter_);
             slot.ports = std::move(node_ports);
             slot.failed = false;
         } catch (const fmi::LoadError& error) {

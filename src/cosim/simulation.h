@@ -51,6 +51,19 @@ enum class RunResult : std::uint8_t {
  * **Tick end:** after a complete tick, every event-driven node that received a message in it gets Node::OnTickEnd(),
  * in element order. A tick that is interrupted by a stop or ends with a failure has no tick end.
  *
+ * **Execution mode:** in RunSettings::execution. Sequential: the nodes of a tick step one after another in the plan's
+ * order, all on the thread of Run(). Parallel: the tick goes through the plan's levels; the firing nodes of a level
+ * step at the same time, each on a worker thread of its own that makes all its calls from Initialize() to
+ * Shutdown(), and nodes excluded from parallel execution (Node::ExcludedFromParallelExecution()) step after them one at
+ * a time on the thread of Run(). Every node receives the same inputs in both modes, because within a tick a node
+ * only depends on nodes of lower levels (ExecutionPlan::levels); deterministic nodes therefore produce the same
+ * outputs. The results of a level are processed in the plan's order after all its nodes have stepped: outputs are
+ * stored, messages delivered to the event-driven nodes, and failed steps reported. What a node reports itself during
+ * its step (e.g. an FMU's log messages) arrives while it steps, so reports of nodes of one level may interleave. A failure stops the run after the level,
+ * so other nodes of the level have stepped as well. Event-driven nodes receive the same messages in both modes, but
+ * the messages of different producers may come in another order within a tick. The stop flag is checked before
+ * every level instead of before every node.
+ *
  * **Run control:** Run(RunControl&) pauses, resumes, steps and changes the pacing between two
  * ticks; see RunControl. Pausing changes nothing but wall-clock timing: the node calls are the same.
  */
@@ -71,7 +84,8 @@ class Simulation {
                std::string system_name);
 
     /**
-     * @brief Runs the simulation on the calling thread, which makes every node call. Call it once.
+     * @brief Runs the simulation on the calling thread, which makes every node call in the sequential execution mode
+     * (see the class description for the parallel mode). Call it once.
      * @param stop_requested Set from any thread to stop the run cleanly at the next node call.
      * @return How the run ended.
      * @throws std::logic_error if called a second time.
@@ -79,7 +93,8 @@ class Simulation {
     RunResult Run(const std::atomic<bool>& stop_requested);
 
     /**
-     * @brief Runs the simulation under a run control on the calling thread, which makes every node call.
+     * @brief Runs the simulation under a run control on the calling thread, which makes every node call in the
+     * sequential execution mode.
      * The pacing of the run control applies, not the one of the settings. Call it once.
      * @param control Pause, resume, step, stop and pacing from any thread; must outlive the call.
      * @return How the run ended.

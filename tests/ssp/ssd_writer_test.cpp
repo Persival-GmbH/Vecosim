@@ -20,6 +20,7 @@ namespace vecosim::ssp {
 namespace {
 
 using testing::HasSubstr;
+using testing::Not;
 
 SsdDocument ReadDocument(const std::string& xml, const std::string_view directory) {
     SsdReadResult result = ParseSsd(xml, directory, "test.ssd");
@@ -177,6 +178,47 @@ TEST(SsdWriterTest, WritesThePacingModeAlone) {
     ASSERT_TRUE(result.document);
     EXPECT_EQ(result.document->experiment.pacing, cosim::PacingMode::kRealTimeLimited);
     EXPECT_FALSE(result.document->experiment.end_type);
+}
+
+TEST(SsdWriterTest, WritesTheExecutionModeAndRoundTripsIt) {
+    for (const cosim::ExecutionMode execution : {cosim::ExecutionMode::kSequential, cosim::ExecutionMode::kParallel}) {
+        SsdDocument document;
+        document.experiment.pacing = cosim::PacingMode::kUnlimited;
+        document.experiment.execution = execution;
+        const std::string written = FormatSsd(document, "/x", "test.ssd");
+        EXPECT_THAT(written, HasSubstr("<vc:Experiment pacing=\"unlimited\" execution=\"" + std::string(ExecutionText(execution)) + "\"/>"));
+        const SsdReadResult result = ParseSsd(written, "/x", "test.ssd");
+        ASSERT_TRUE(result.document);
+        EXPECT_EQ(result.document->experiment, document.experiment);
+        EXPECT_EQ(FormatSsd(*result.document, "/x", "test.ssd"), written);
+    }
+}
+
+TEST(SsdWriterTest, WritesNoExecutionModeIfNoneIsStored) {
+    SsdDocument document;
+    document.experiment.end_type = cosim::EndType::kEndTime;
+    EXPECT_THAT(FormatSsd(document, "/x", "test.ssd"), Not(HasSubstr("execution=")));
+}
+
+TEST(SsdWriterTest, WritesTheExclusionFromParallelExecutionAndRoundTripsIt) {
+    SsdDocument document;
+    document.name = "system";
+    SsdComponent component;
+    component.name = "lidar";
+    component.source = "/x/lidar.fmu";
+    component.exclude_from_parallel = true;
+    document.components.push_back(component);
+    component.name = "camera";
+    component.exclude_from_parallel = false;
+    document.components.push_back(component);
+    const std::string written = FormatSsd(document, "/x", "test.ssd");
+    EXPECT_THAT(written, HasSubstr("<ssc:Annotation type=\"de.persival.vecosim\"><vc:Component excludeFromParallelExecution=\"true\"/></ssc:Annotation>"));
+    // Only once: the camera is not excluded and so has no settings at all.
+    EXPECT_EQ(written.find("excludeFromParallelExecution"), written.rfind("excludeFromParallelExecution"));
+    const SsdReadResult result = ParseSsd(written, "/x", "test.ssd");
+    ASSERT_TRUE(result.document);
+    EXPECT_EQ(*result.document, document);
+    EXPECT_EQ(FormatSsd(*result.document, "/x", "test.ssd"), written);
 }
 
 TEST(SsdWriterTest, EscapesLineBreaksAndTabsSoTheyReadBack) {

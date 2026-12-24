@@ -647,6 +647,7 @@ class SsdReader {
             if (!settings.empty()) {
                 component.step_size = OptionalAttribute(settings, "stepSize");
                 component.ground_truth_input = OptionalAttribute(settings, "groundTruthInput");
+                ReadExclusion(settings, component);
             }
             // vc:Paths is written inside vc:Component; directly in the annotation it is accepted too.
             for (const pugi::xml_node parent : {settings, annotation}) {
@@ -668,6 +669,22 @@ class SsdReader {
             paths.emplace_back(built_in_path);
         }
         MarkPathParameters(paths, component);
+    }
+
+    void ReadExclusion(const pugi::xml_node& settings, SsdComponent& component) {
+        const pugi::xml_attribute exclusion = settings.attribute("excludeFromParallelExecution");
+        if (exclusion.empty()) {
+            return;
+        }
+        const std::string_view text = exclusion.value();
+        if (text == "true" || text == "1") {
+            component.exclude_from_parallel = true;
+        } else if (text == "false" || text == "0") {
+            component.exclude_from_parallel = false;
+        } else {
+            Error("The value " + Quoted(text) + " of excludeFromParallelExecution of " + Quoted(component.name) + " is not a Boolean.",
+                  R"(Use excludeFromParallelExecution="true" or "false".)");
+        }
     }
 
     void MarkPathParameters(const std::vector<std::string>& paths, SsdComponent& component) {
@@ -851,6 +868,12 @@ class SsdReader {
                 document_.experiment.pacing = ParsePacing(pacing.value());
                 if (!document_.experiment.pacing) {
                     Error("The pacing mode " + Quoted(pacing.value()) + " is unknown.", R"(Use pacing="real-time-limited" or pacing="unlimited".)");
+                }
+            }
+            if (const pugi::xml_attribute execution = settings.attribute("execution")) {
+                document_.experiment.execution = ParseExecution(execution.value());
+                if (!document_.experiment.execution) {
+                    Error("The execution mode " + Quoted(execution.value()) + " is unknown.", R"(Use execution="sequential" or execution="parallel".)");
                 }
             }
         }

@@ -18,6 +18,8 @@ constexpr std::string_view kEndTimeText = "end-time";
 constexpr std::string_view kFirstComponentText = "first-component";
 constexpr std::string_view kRealTimeLimitedText = "real-time-limited";
 constexpr std::string_view kUnlimitedText = "unlimited";
+constexpr std::string_view kSequentialText = "sequential";
+constexpr std::string_view kParallelText = "parallel";
 constexpr std::string_view kOpenMcxEndTime = "end_time";
 constexpr std::string_view kOpenMcxFirstComponent = "first_component";
 
@@ -129,6 +131,18 @@ std::optional<cosim::PacingMode> ParsePacing(const std::string_view text) {
     return std::nullopt;
 }
 
+std::string_view ExecutionText(const cosim::ExecutionMode execution) { return execution == cosim::ExecutionMode::kParallel ? kParallelText : kSequentialText; }
+
+std::optional<cosim::ExecutionMode> ParseExecution(const std::string_view text) {
+    if (text == kSequentialText) {
+        return cosim::ExecutionMode::kSequential;
+    }
+    if (text == kParallelText) {
+        return cosim::ExecutionMode::kParallel;
+    }
+    return std::nullopt;
+}
+
 bool IsConfigurationPort(std::string_view port) {
     if (!port.empty() && port.back() == ']') {
         const std::size_t index = port.rfind('[');
@@ -174,13 +188,15 @@ bool operator==(const SsdGeometry& lhs, const SsdGeometry& rhs) {
 }
 
 bool operator==(const SsdComponent& lhs, const SsdComponent& rhs) {
-    return std::tie(lhs.name, lhs.kind, lhs.source, lhs.step_size, lhs.ground_truth_input) == std::tie(rhs.name, rhs.kind, rhs.source, rhs.step_size, rhs.ground_truth_input) &&
+    return std::tie(lhs.name, lhs.kind, lhs.source, lhs.step_size, lhs.ground_truth_input, lhs.exclude_from_parallel) ==
+               std::tie(rhs.name, rhs.kind, rhs.source, rhs.step_size, rhs.ground_truth_input, rhs.exclude_from_parallel) &&
            lhs.ports == rhs.ports && lhs.geometry == rhs.geometry && lhs.parameters == rhs.parameters && lhs.foreign == rhs.foreign &&
            lhs.other_connectors == rhs.other_connectors && lhs.parameter_binding == rhs.parameter_binding && lhs.parameter_set == rhs.parameter_set;
 }
 
 bool operator==(const SsdExperiment& lhs, const SsdExperiment& rhs) {
-    return std::tie(lhs.start_time, lhs.stop_time, lhs.end_type, lhs.pacing) == std::tie(rhs.start_time, rhs.stop_time, rhs.end_type, rhs.pacing) && lhs.foreign == rhs.foreign;
+    return std::tie(lhs.start_time, lhs.stop_time, lhs.end_type, lhs.pacing, lhs.execution) == std::tie(rhs.start_time, rhs.stop_time, rhs.end_type, rhs.pacing, rhs.execution) &&
+           lhs.foreign == rhs.foreign;
 }
 
 bool operator==(const SsdConnection& lhs, const SsdConnection& rhs) {

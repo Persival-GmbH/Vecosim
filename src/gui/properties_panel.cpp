@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -354,6 +355,40 @@ void PropertiesPanel::AddSystemSettings(const ssp::SsdDocument& document) {
         commit_experiment([value](ssp::SsdExperiment& experiment) { experiment.pacing = value; }, tr("Set Pacing"), QString());
     });
     AddRow(tr("Pacing"), pacing);
+
+    // Sequential is the default and is not written to the file.
+    auto* execution = new QComboBox(content_);  // NOLINT(cppcoreguidelines-owning-memory): owned by the form
+    execution->setObjectName(QStringLiteral("system_execution"));
+    execution->addItem(tr("Sequential"), static_cast<int>(cosim::ExecutionMode::kSequential));
+    execution->addItem(tr("Parallel"), static_cast<int>(cosim::ExecutionMode::kParallel));
+    execution->setToolTip(
+        tr("Sequential: the FMUs of a time step run one after another. Parallel: FMUs that do not depend on each other run at the same time, each on a thread of "
+           "its own; the results are the same. Choose Parallel only if the FMUs allow it; single FMUs can be excluded in their properties."));
+    const cosim::ExecutionMode current_execution = document.experiment.execution.value_or(cosim::ExecutionMode::kSequential);
+    execution->setCurrentIndex(execution->findData(static_cast<int>(current_execution)));
+    execution->setEnabled(editable_);
+    connect(execution, &QComboBox::activated, this, [commit_experiment, execution, current_execution] {
+        const auto chosen = static_cast<cosim::ExecutionMode>(execution->currentData().toInt());
+        if (chosen == current_execution) {
+            return;
+        }
+        const std::optional<cosim::ExecutionMode> value = chosen == cosim::ExecutionMode::kSequential ? std::nullopt : std::optional<cosim::ExecutionMode>(chosen);
+        commit_experiment([value](ssp::SsdExperiment& experiment) { experiment.execution = value; }, tr("Set Execution Mode"), QString());
+    });
+    AddRow(tr("Execution"), execution);
+}
+
+void PropertiesPanel::AddParallelExclusion(const ssp::SsdComponent& component) {
+    auto* exclude = new QCheckBox(tr("Always step alone"), content_);  // NOLINT(cppcoreguidelines-owning-memory): owned by the form
+    exclude->setObjectName(QStringLiteral("exclude_from_parallel"));
+    exclude->setToolTip(tr("In the parallel execution mode, step this FMU alone, never at the same time as another one, e.g. because it is not thread-safe"));
+    exclude->setChecked(component.exclude_from_parallel);
+    exclude->setEnabled(editable_);
+    connect(exclude, &QCheckBox::clicked, this, [this, name = component.name](const bool checked) {
+        Commit([name, checked](const ssp::SsdDocument& system) { return editor::SetExcludedFromParallelExecution(system, name, checked); },
+               checked ? tr("Exclude %1 from Parallel Execution").arg(Text(name)) : tr("Include %1 in Parallel Execution").arg(Text(name)));
+    });
+    AddRow(tr("Parallel execution"), exclude);
 }
 
 void PropertiesPanel::AddNameField(const ssp::SsdComponent& component) {
@@ -381,6 +416,7 @@ void PropertiesPanel::ShowComponent(const ssp::SsdDocument& document, const ssp:
     if (component.kind == cosim::NodeKind::kFmu) {
         AddFmuRows(document, component, result);
         AddStepSize(component, fmu_interface);
+        AddParallelExclusion(component);
     } else if (component.kind == cosim::NodeKind::kTracePlayer) {
         AddStepSize(component, nullptr);
     } else {

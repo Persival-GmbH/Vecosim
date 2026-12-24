@@ -91,7 +91,7 @@ TEST_F(CliAppTest, RunsASystemAndReportsToConsoleAndLog) {
     EXPECT_EQ(RunSystem(ssd), kExitSuccess) << err_.str();
 
     EXPECT_TRUE(err_.str().empty()) << err_.str();
-    EXPECT_TRUE(Contains(out_.str(), "[Info] test_system: The run starts at t = 0 s and ends at t = 0.5 s (pacing unlimited).")) << out_.str();
+    EXPECT_TRUE(Contains(out_.str(), "[Info] test_system: The run starts at t = 0 s and ends at t = 0.5 s (pacing unlimited, execution sequential).")) << out_.str();
     EXPECT_TRUE(Contains(out_.str(), "[Info] test_system: The run completed.")) << out_.str();
     const auto traces = test::Traces(Output());
     ASSERT_EQ(traces.size(), 1U);
@@ -113,6 +113,18 @@ TEST_F(CliAppTest, OptionsOverrideTheSystem) {
 
     EXPECT_TRUE(test::Traces(Output()).empty());
     const auto traces = test::Traces(output);
+    ASSERT_EQ(traces.size(), 1U);
+    EXPECT_EQ(test::FramesInName(traces.front()), 3U);
+}
+
+TEST_F(CliAppTest, TheExecutionOptionRunsTheSystemInParallel) {
+    const auto ssd = test::WriteTestSystem(Folder(), "0.3");
+
+    EXPECT_EQ(RunSystem(ssd, {"--execution", "parallel"}), kExitSuccess) << err_.str();
+
+    EXPECT_TRUE(Contains(out_.str(), "(pacing unlimited, execution parallel).")) << out_.str();
+    EXPECT_TRUE(Contains(out_.str(), "[Info] test_system: Nodes that do not depend on each other step in parallel.")) << out_.str();
+    const auto traces = test::Traces(Output());
     ASSERT_EQ(traces.size(), 1U);
     EXPECT_EQ(test::FramesInName(traces.front()), 3U);
 }

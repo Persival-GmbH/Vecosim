@@ -163,7 +163,8 @@ std::vector<std::size_t> FindDelayedConnections(const std::size_t node_count, co
 }
 
 // Kahn's algorithm over the nodes with a period, without the delayed connections; ties by lowest element index.
-std::vector<std::size_t> TopologicalOrder(const std::vector<NodeInfo>& nodes, const std::vector<Connection>& connections, const std::vector<bool>& is_delayed) {
+// Fills plan.order and plan.levels.
+void SortTopologically(const std::vector<NodeInfo>& nodes, const std::vector<Connection>& connections, const std::vector<bool>& is_delayed, ExecutionPlan& plan) {
     std::vector<std::size_t> pending_inputs(nodes.size(), 0);
     std::vector<std::vector<std::size_t>> successors(nodes.size());
     for (std::size_t index = 0; index < connections.size(); ++index) {
@@ -178,20 +179,28 @@ std::vector<std::size_t> TopologicalOrder(const std::vector<NodeInfo>& nodes, co
             ready.push(node);
         }
     }
-    std::vector<std::size_t> order;
+    std::vector<std::size_t> level(nodes.size(), 0);
     while (!ready.empty()) {
         const std::size_t node = ready.top();
         ready.pop();
         if (nodes[node].period) {
-            order.push_back(node);
+            plan.order.push_back(node);
         }
         for (const std::size_t successor : successors[node]) {
+            level[successor] = std::max(level[successor], level[node] + 1);
             if (--pending_inputs[successor] == 0) {
                 ready.push(successor);
             }
         }
     }
-    return order;
+    // Only producers have successors, and every producer has a period, so the levels of the nodes with a period have
+    // no gaps.
+    for (const std::size_t node : plan.order) {
+        if (plan.levels.size() <= level[node]) {
+            plan.levels.resize(level[node] + 1);
+        }
+        plan.levels[level[node]].push_back(node);
+    }
 }
 
 }  // namespace
@@ -234,7 +243,7 @@ ExecutionPlan BuildExecutionPlan(const std::vector<NodeInfo>& nodes, const std::
         message += "'s previous step.";
         reporter.Submit(report::Report {report::Severity::kInfo, consumer, std::move(message), ""});
     }
-    plan.order = TopologicalOrder(nodes, connections, is_delayed);
+    SortTopologically(nodes, connections, is_delayed, plan);
     return plan;
 }
 

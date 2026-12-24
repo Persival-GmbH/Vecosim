@@ -282,6 +282,15 @@ TEST(SystemEditsTest, ChoosesTheGroundTruthInput) {
     EXPECT_THROW(SetGroundTruthInput(document, "lidar", "OSMPIn[1]"), EditError);
 }
 
+TEST(SystemEditsTest, ExcludesAnFmuFromParallelExecution) {
+    const ssp::SsdDocument document = SetExcludedFromParallelExecution(test::EsminiLidarView(), "lidar", true);
+    EXPECT_TRUE(Component(document, "lidar").exclude_from_parallel);
+    EXPECT_FALSE(Component(document, "esmini").exclude_from_parallel);
+    EXPECT_FALSE(Component(SetExcludedFromParallelExecution(document, "lidar", false), "lidar").exclude_from_parallel);
+    EXPECT_THROW(SetExcludedFromParallelExecution(document, "view", true), EditError);
+    EXPECT_THROW(SetExcludedFromParallelExecution(document, "unknown", true), EditError);
+}
+
 TEST(SystemEditsTest, SetsTheExperimentAndOpenMcxsEndType) {
     ssp::SsdDocument document = test::EsminiLidarView();
     document.experiment.foreign.annotations.push_back(
@@ -291,10 +300,12 @@ TEST(SystemEditsTest, SetsTheExperimentAndOpenMcxsEndType) {
     settings.stop_time = "20";
     settings.end_type = cosim::EndType::kFirstComponent;
     settings.pacing = cosim::PacingMode::kRealTimeLimited;
+    settings.execution = cosim::ExecutionMode::kParallel;
     const ssp::SsdDocument edited = SetExperiment(document, settings);
     EXPECT_EQ(edited.experiment.stop_time, "20");
     EXPECT_EQ(edited.experiment.end_type, cosim::EndType::kFirstComponent);
     EXPECT_EQ(edited.experiment.pacing, cosim::PacingMode::kRealTimeLimited);
+    EXPECT_EQ(edited.experiment.execution, cosim::ExecutionMode::kParallel);
     EXPECT_THAT(edited.experiment.foreign.annotations[0].xml, HasSubstr(R"(endType="first_component")"));
     settings.stop_time = "0";
     EXPECT_THROW(SetExperiment(document, settings), EditError);
