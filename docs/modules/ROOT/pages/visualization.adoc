@@ -49,6 +49,7 @@ Short information:: The ID and the speed in km/h above every moving object.
 
 An object without a usable 3D model is shown as its extruded base polygon, else as a box of its dimensions.
 See xref:inputs.adoc#3d-models[3D models].
+Models stay loaded for the next trace, stream or run while their files are unchanged; menu:View[Reload 3D Models] loads them again from disk (see xref:inputs.adoc#reloading-models[Reloading models]).
 
 [#wet-roads]
 == Wet roads and road spray

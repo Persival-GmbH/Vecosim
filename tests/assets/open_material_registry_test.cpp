@@ -46,6 +46,16 @@ float FloatFromBits(const std::uint32_t bits) {
 
 class OpenMaterialRegistryTest : public ::testing::Test {
    protected:
+    /// The material files of a model without their stamps.
+    static std::vector<std::filesystem::path> Files(const OpenMaterialAssignments& model) {
+        std::vector<std::filesystem::path> files;
+        files.reserve(model.material_files.size());
+        for (const auto& stamped : model.material_files) {
+            files.push_back(stamped.file);
+        }
+        return files;
+    }
+
     /// Writes one material file per valid material and returns the mapping that maps all materials.
     MaterialMappingFile WriteMapping(const std::vector<TestMaterial>& materials) const {
         const json example = json::parse(std::ifstream(test::AssetTestDataDirectory() / "xoma" / "material_files" / "example_material.xomp"));
@@ -244,6 +254,68 @@ TEST(OpenMaterialStatusTest, HashColorsAreInTheUnitRange) {
             EXPECT_LT(color[channel], 1.0F);
         }
     }
+}
+
+TEST_F(OpenMaterialRegistryTest, ListsTheMaterialFilesOfAModelAndWhetherOneHasProblems) {
+    const auto mapping = WriteMapping({kPlastic, kPlastic2, kMetal});
+
+    const auto model = registry_.Resolve(GltfWithMaterials({kPlastic.name, kMetal.name, kPlastic.name, "Unmapped"}), mapping, MappingFile());
+
+    const std::vector<std::filesystem::path> expected {(directory_.Path() / "materials" / "Plastic_material_file.xomp").lexically_normal(),
+                                                       (directory_.Path() / "materials" / "Metal_material_file.xomp").lexically_normal()};
+    EXPECT_EQ(Files(model), expected);
+    EXPECT_TRUE(model.material_files[0].stamp.exists);
+    EXPECT_FALSE(model.file_problems) << "an unmapped material is not a problem of a file";
+}
+
+TEST_F(OpenMaterialRegistryTest, AMaterialSharedByUuidListsTheFileItsDocumentCameFrom) {
+    const auto mapping = WriteMapping({kPlastic, kPlastic2});
+    registry_.Resolve(GltfWithMaterials({kPlastic.name}), mapping, MappingFile());
+
+    const auto model = registry_.Resolve(GltfWithMaterials({kPlastic2.name}), mapping, MappingFile());
+
+    const std::vector<std::filesystem::path> expected {(directory_.Path() / "materials" / "Plastic_2_material_file.xomp").lexically_normal(),
+                                                       (directory_.Path() / "materials" / "Plastic_material_file.xomp").lexically_normal()};
+    EXPECT_EQ(Files(model), expected);
+}
+
+TEST_F(OpenMaterialRegistryTest, StampsMaterialFilesBeforeReadingThem) {
+    const auto mapping = WriteMapping({kMetal});
+    int reads = 0;
+    OpenMaterialRegistry registry(problems_, [&reads](const std::filesystem::path& /*file*/) { return FileStamp {true, 7, ++reads}; });
+
+    const auto first = registry.Resolve(GltfWithMaterials({kMetal.name}), mapping, MappingFile());
+    const auto cached = registry.Resolve(GltfWithMaterials({kMetal.name}), mapping, MappingFile());
+
+    ASSERT_EQ(cached.material_files.size(), 1U);
+    EXPECT_EQ(cached.material_files[0].stamp, (FileStamp {true, 7, 1})) << "the stamp of the content that was read, not a new one";
+    EXPECT_EQ(reads, 1);
+    EXPECT_THROW(OpenMaterialRegistry(problems_, FileStampReader {}), std::invalid_argument);
+}
+
+TEST_F(OpenMaterialRegistryTest, InvalidOrUnknownVersionMaterialFilesAreProblems) {
+    const TestMaterial unknown_version {"UnknownVersionMaterial", "c1f4b4a3-9e81-47d7-a69e-05fbddee3299", "unknown_version"};
+    const auto mapping = WriteMapping({kGlass, unknown_version, kMetal});
+
+    EXPECT_TRUE(registry_.Resolve(GltfWithMaterials({kGlass.name}), mapping, MappingFile()).file_problems);
+    EXPECT_TRUE(registry_.Resolve(GltfWithMaterials({kGlass.name}), mapping, MappingFile()).file_problems) << "also when the file is cached";
+    EXPECT_TRUE(registry_.Resolve(GltfWithMaterials({unknown_version.name}), mapping, MappingFile()).file_problems);
+    EXPECT_FALSE(registry_.Resolve(GltfWithMaterials({kMetal.name}), mapping, MappingFile()).file_problems);
+}
+
+TEST_F(OpenMaterialRegistryTest, ClearedMaterialFilesAreLoadedAgain) {
+    auto mapping = WriteMapping({kMetal});
+    const auto before = registry_.Resolve(GltfWithMaterials({kMetal.name}), mapping, MappingFile());
+    // The file becomes invalid on disk; the cached material is used until the registry is cleared.
+    test::WriteTextFile(directory_.Path() / mapping.material_mapping[0].material_file_path, "{ not json");
+    EXPECT_EQ(registry_.Resolve(GltfWithMaterials({kMetal.name}), mapping, MappingFile()).materials[0].existence, OpenMaterialExistence::kValid);
+
+    registry_.Clear();
+    const auto after = registry_.Resolve(GltfWithMaterials({kMetal.name}), mapping, MappingFile());
+
+    EXPECT_EQ(after.materials[0].existence, OpenMaterialExistence::kInvalid);
+    EXPECT_EQ(before.materials[0].existence, OpenMaterialExistence::kValid) << "resolved assignments keep their materials";
+    EXPECT_EQ(problems_->TakeSummaries({}).size(), 1U);
 }
 
 }  // namespace

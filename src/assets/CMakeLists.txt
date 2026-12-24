@@ -46,6 +46,7 @@ add_custom_command(
 add_library(vecosim_assets STATIC
     accessor_reader.cpp
     asset_loader.cpp
+    file_stamp.cpp
     gltf_bounds.cpp
     gltf_file_loader.cpp
     model_reference.cpp

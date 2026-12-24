@@ -5,9 +5,18 @@
 
 #include <algorithm>
 #include <cctype>
+#include <string_view>
 #include <system_error>
+#include <utility>
 
 namespace vecosim::assets {
+
+namespace {
+
+/// True for URIs that carry their data inline instead of naming a file.
+bool IsDataUri(const std::string& uri) { return std::string_view(uri).substr(0, 5) == "data:"; }
+
+}  // namespace
 
 GltfLoadResult LoadGltfFile(const std::filesystem::path& path) {
     GltfLoadResult result;
@@ -41,6 +50,30 @@ GltfLoadResult LoadGltfFile(const std::filesystem::path& path) {
     result.error.clear();
     result.model = std::move(model);
     return result;
+}
+
+std::vector<std::filesystem::path> GltfExternalFiles(const tinygltf::Model& model, const std::filesystem::path& gltf_file) {
+    std::vector<std::filesystem::path> files;
+    const auto add = [&files, &gltf_file](const std::string& uri) {
+        if (uri.empty() || IsDataUri(uri)) {
+            return;
+        }
+        std::string decoded;
+        if (!tinygltf::URIDecode(uri, &decoded, nullptr)) {
+            decoded = uri;
+        }
+        auto file = (gltf_file.parent_path() / std::filesystem::u8path(decoded)).lexically_normal();
+        if (std::find(files.begin(), files.end(), file) == files.end()) {
+            files.push_back(std::move(file));
+        }
+    };
+    for (const auto& buffer : model.buffers) {
+        add(buffer.uri);
+    }
+    for (const auto& image : model.images) {
+        add(image.uri);
+    }
+    return files;
 }
 
 }  // namespace vecosim::assets

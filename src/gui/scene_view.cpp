@@ -130,6 +130,11 @@ void SceneView::Clear() {
 
 void SceneView::ResetAssets() { renderer_.ResetAssets(); }
 
+void SceneView::ReloadAssets() {
+    renderer_.ReloadAssets();
+    update();
+}
+
 void SceneView::SetAssetDirectory(const std::filesystem::path& directory) { renderer_.SetAssetDirectory(directory); }
 
 void SceneView::SetLighting(const visualization::LightingOptions& options) {

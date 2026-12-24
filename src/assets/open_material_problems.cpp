@@ -122,6 +122,13 @@ std::vector<report::Report> OpenMaterialProblemCollector::TakeSummaries(const Op
     return summaries;
 }
 
+void OpenMaterialProblemCollector::ForgetReported() {
+    const std::lock_guard lock(mutex_);
+    for (Kind& kind : kinds_) {
+        kind.reported.clear();
+    }
+}
+
 report::Report OpenMaterialProblemCollector::Summarize(const OpenMaterialProblem problem, const std::map<std::string, std::string>& files, const bool follow_up) {
     if (files.empty()) {
         throw std::invalid_argument("An OpenMATERIAL 3D problem summary needs at least one file.");

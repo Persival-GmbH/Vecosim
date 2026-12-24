@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "assets/gltf_model.h"
 
@@ -32,6 +33,18 @@ struct GltfLoadResult {
  * @return The model or the error.
  */
 GltfLoadResult LoadGltfFile(const std::filesystem::path& path);
+
+/**
+ * @brief Lists the external files a loaded glTF model was read from: its buffers and images given by URI.
+ *
+ * Embedded data (data URIs, the binary chunk of a `.glb`, images in buffer views) is left out. The URIs are decoded
+ * (e.g. `%20`) and resolved relative to the glTF file, as LoadGltfFile() does.
+ *
+ * @param model The loaded model.
+ * @param gltf_file The `.gltf` or `.glb` file it was loaded from.
+ * @return The files, each once, in the order buffers then images.
+ */
+std::vector<std::filesystem::path> GltfExternalFiles(const tinygltf::Model& model, const std::filesystem::path& gltf_file);
 
 }  // namespace vecosim::assets
 
