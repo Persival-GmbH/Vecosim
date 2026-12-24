@@ -6,6 +6,7 @@ vecosim_add_gtest(vecosim_assets_tests
     SOURCES
         accessor_reader_test.cpp
         asset_loader_test.cpp
+        file_stamp_test.cpp
         gltf_bounds_test.cpp
         gltf_file_loader_test.cpp
         model_reference_test.cpp

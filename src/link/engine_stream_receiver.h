@@ -129,8 +129,9 @@ class EngineStreamReceiver {
     /// @return The waiting update, or no value. Thread-safe.
     [[nodiscard]] std::optional<FrameSetUpdate> TakeUpdate();
 
-    /// @return Whether the data channel failed (reported as an Error); nothing is received any more. Thread-safe.
-    [[nodiscard]] bool Failed() const { return failed_; }
+    /// @return Whether the data channel failed; nothing is received any more. True only once the Error is reported, so a
+    /// caller that sees it finds the report. Thread-safe.
+    [[nodiscard]] bool Failed() const { return failure_reported_; }
 
     /// @return When the last message arrived; the start time before the first. Thread-safe.
     [[nodiscard]] std::chrono::steady_clock::time_point LastMessageTime() const;
@@ -197,7 +198,8 @@ class EngineStreamReceiver {
     std::uint64_t collecting_tick_ = 0;
     std::map<std::uint32_t, LiveFrame> collecting_;
 
-    std::atomic<bool> failed_ {false};
+    std::atomic<bool> failed_ {false};            ///< Set first, to stop receiving and applying at once.
+    std::atomic<bool> failure_reported_ {false};  ///< Set after the Error is reported; what Failed() returns.
     std::thread thread_;
     std::vector<std::thread> workers_;
 };

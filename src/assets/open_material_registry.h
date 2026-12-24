@@ -16,6 +16,7 @@
 #include <glm/glm.hpp>
 #include <nlohmann/json.hpp>
 
+#include "assets/file_stamp.h"
 #include "assets/gltf_model.h"
 #include "assets/open_material_problems.h"
 #include "assets/open_material_types.h"
@@ -61,6 +62,14 @@ struct OpenMaterialAssignments {
     /// True if the asset has no (valid) material mapping or a material without valid material file, i.e. the
     /// OpenMATERIAL 3D colorings show tiles on it.
     bool incomplete = false;
+
+    /// The material files the materials were read from, each once, whether they exist and are valid or not, with
+    /// their stamps from before they were read. Includes the files that supplied a document shared by UUID.
+    std::vector<StampedFile> material_files;
+
+    /// True if one of the material files was invalid or of an unknown OpenMATERIAL 3D version, i.e. it was added to
+    /// the problem collector.
+    bool file_problems = false;
 };
 
 /**
@@ -108,8 +117,10 @@ class OpenMaterialRegistry {
     /**
      * @brief Creates the registry.
      * @param problems Receives the problems with material files; must not be null.
+     * @param stamp_reader Stamps every material file before it is read (see OpenMaterialAssignments::material_files);
+     *   must not be empty.
      */
-    explicit OpenMaterialRegistry(std::shared_ptr<OpenMaterialProblemCollector> problems);
+    explicit OpenMaterialRegistry(std::shared_ptr<OpenMaterialProblemCollector> problems, FileStampReader stamp_reader = ReadFileStamp);
 
     /**
      * @brief Determines the OpenMATERIAL 3D material of every material of a glTF model.
@@ -126,18 +137,33 @@ class OpenMaterialRegistry {
      */
     OpenMaterialAssignments Resolve(const tinygltf::Model& gltf, const std::optional<MaterialMappingFile>& mapping, const std::filesystem::path& mapping_file);
 
+    /**
+     * @brief Forgets all loaded material files, so they are loaded (and their problems collected) again on next use,
+     * e.g. when a new session starts. Assignments resolved before keep their materials.
+     */
+    void Clear();
+
    private:
     /// A loaded material file.
     struct Material {
         std::shared_ptr<const nlohmann::json> document;  ///< The validated JSON, or an empty object if invalid.
+        bool problem = false;                            ///< The file is invalid or of an unknown version.
+        std::vector<StampedFile> files;                  ///< The file, and the file that supplied the document if another one.
+    };
+
+    /// The first material loaded with a UUID.
+    struct SharedDocument {
+        std::shared_ptr<const nlohmann::json> document;
+        StampedFile source;  ///< The file it was read from.
     };
 
     Material Load(const std::filesystem::path& file);
 
     std::shared_ptr<OpenMaterialProblemCollector> problems_;
+    FileStampReader stamp_reader_;
     std::mutex mutex_;
-    std::unordered_map<std::string, Material> files_;                                 ///< By normalized path.
-    std::unordered_map<std::string, std::shared_ptr<const nlohmann::json>> by_uuid_;  ///< First material of each UUID.
+    std::unordered_map<std::string, Material> files_;          ///< By normalized path.
+    std::unordered_map<std::string, SharedDocument> by_uuid_;  ///< First material of each UUID.
 };
 
 }  // namespace vecosim::assets

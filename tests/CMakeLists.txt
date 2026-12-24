@@ -119,6 +119,7 @@ vecosim_add_gtest(vecosim_visualization_tests
     SOURCES
         visualization/camera_image_test.cpp
         visualization/detected_objects_test.cpp
+        visualization/gpu_model_eviction_test.cpp
         visualization/lane_boundary_test.cpp
         visualization/object_animation_test.cpp
         visualization/point_cloud_style_test.cpp

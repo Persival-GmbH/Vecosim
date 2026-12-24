@@ -332,6 +332,8 @@ void EngineStreamReceiver::Fail(const std::string& what) noexcept {
             {report::Severity::kError, kEngineSource, "The data channel of the engine failed: " + what, "Stop the run and start it again; if this repeats, restart Vecosim."});
     } catch (...) {  // NOLINT(bugprone-empty-catch): Failed() still tells the GUI
     }
+    // Only now: the GUI may act on Failed() at once and relies on the report being there (e.g. in the log).
+    failure_reported_ = true;
     try {
         if (notify_) {
             notify_();

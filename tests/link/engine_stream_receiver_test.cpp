@@ -600,6 +600,41 @@ TEST_F(ParallelDecodingTest, AppliesWhatWasReceivedBeforeTheSocketFailed) {
     EXPECT_GE(notifications_.load(), 2);
 }
 
+/// Records what Failed() returned while the receiver reported its Error.
+class FailedWhileReportingSink final : public report::ReportSink {
+   public:
+    explicit FailedWhileReportingSink(const std::unique_ptr<EngineStreamReceiver>& receiver) : receiver_(receiver) {}
+
+    void OnReport(const report::Report& report, std::size_t /*occurrences*/) override {
+        if (report.severity == report::Severity::kError) {
+            failed_while_reporting = receiver_->Failed();
+            reported = true;
+        }
+    }
+
+    std::atomic<bool> reported {false};
+    std::atomic<bool> failed_while_reporting {false};
+
+   private:
+    const std::unique_ptr<EngineStreamReceiver>& receiver_;
+};
+
+TEST_F(ParallelDecodingTest, TellsItFailedOnlyOnceTheErrorIsReported) {
+    // The GUI acts on Failed() at once; the Error must already be reported then.
+    const auto sink = std::make_shared<FailedWhileReportingSink>(receiver_);
+    reporter_->AddSink(sink);
+    Start([](std::string_view /*bytes*/) {});
+    {
+        const std::lock_guard lock(inbox_->mutex);
+        inbox_->fail_when_empty = true;
+    }
+
+    ASSERT_TRUE(Eventually([this] { return receiver_->Failed(); }));
+    EXPECT_TRUE(sink->reported);
+    EXPECT_FALSE(sink->failed_while_reporting);
+    EXPECT_EQ(sink_->Count(report::Severity::kError), 1U);
+}
+
 TEST_F(ParallelDecodingTest, SkipsAMessageWhoseDecoderThrows) {
     const std::string throwing = SensorViewBytes(1);
     Start([&throwing](const std::string_view bytes) {

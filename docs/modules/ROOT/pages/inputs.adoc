@@ -97,4 +97,19 @@ The stationary environment has no such fallback.
 Problems with OpenMATERIAL 3D files are reported as warnings.
 You can switch them off per kind on the *Warnings* page of menu:File[Settings...]; see xref:settings.adoc[].
 
+[#reloading-models]
+=== Reloading models
+
+Loaded models are kept when you open another trace, connect to a TCP stream or start a run, so a large environment is loaded only once.
+For every new trace, stream or run, Vecosim checks the files each kept model was built from (the asset file, its material mapping and material files, and the glTF file with its buffers and textures):
+
+* A model whose files still have the same size and modification time is used again.
+* A model with a changed, added or deleted file is loaded again.
+* A model that failed to load, or had problems, is loaded again, so a file you fixed takes effect and remaining problems are reported again.
+
+Vecosim keeps the models the previous trace, stream or run used and forgets the others.
+
+menu:View[Reload 3D Models] loads all models again from disk.
+Use it when you changed a model during a run or while a trace is open, or when a changed file kept its size and modification time, for example a file copied with its original time.
+
 The example models that come with Vecosim are in `/usr/share/vecosim/examples/models` on Linux and in `C:\Program Files\Vecosim\examples\models` on Windows.
