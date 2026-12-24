@@ -102,7 +102,8 @@ TEST_F(AssetLoaderTest, LoadsAssetFromRelativeReference) {
     EXPECT_EQ(model.bounds.max, glm::vec3(1.0F, 1.0F, 3.0F));
     EXPECT_EQ(model.gltf.meshes.size(), 1U);
     ASSERT_EQ(model.gltf.images.size(), 1U);
-    EXPECT_EQ(model.gltf.images[0].image.size(), 4U);  // decoded on the loading thread
+    ASSERT_EQ(model.compressed_images.size(), 1U);  // decoded and compressed on the loading thread
+    EXPECT_TRUE(model.compressed_images[0].has_value());
     EXPECT_TRUE(sink_->Reports().empty());
 }
 
@@ -593,6 +594,28 @@ TEST_F(AssetLoaderSessionTest, LoadsAModelAgainWhenItsAssetOrGeometryFileChanged
         ASSERT_EQ(second.status, ModelStatus::kReady);
         EXPECT_NE(second.model, first.model);
         EXPECT_EQ(WaitFor(loader, Request("car.xoma")).model, second.model) << "loaded once per session";
+    }
+}
+
+TEST_F(AssetLoaderSessionTest, KeptAndReloadedModelsCarryTheirCompressedTextures) {
+    test::WriteAsset(directory_.Path() / "car.xoma", AssetWithoutMaterialMapping(), true);
+    AssetLoader loader(reporter_, 2, stamps_.Reader());
+    const auto first = WaitFor(loader, Request("car.xoma"));
+    ASSERT_EQ(first.status, ModelStatus::kReady);
+
+    loader.BeginSession();
+    const auto kept = WaitFor(loader, Request("car.xoma"));
+    stamps_.Change("car.gltf");
+    loader.BeginSession();
+    const auto reloaded = WaitFor(loader, Request("car.xoma"));
+
+    ASSERT_EQ(kept.model, first.model);
+    ASSERT_EQ(reloaded.status, ModelStatus::kReady);
+    ASSERT_NE(reloaded.model, first.model);
+    for (const auto& model : {kept.model, reloaded.model}) {
+        ASSERT_EQ(model->compressed_images.size(), 1U);
+        EXPECT_TRUE(model->compressed_images[0].has_value()) << "the renderer has no decoded pixels to fall back to";
+        EXPECT_TRUE(model->gltf.images[0].image.empty());
     }
 }
 

@@ -3,7 +3,7 @@
 
 configure_file(version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/version.h @ONLY)
 
-# Core: reporting, OSI data layer, playback logic, scene math and the weather model. No Qt dependency, so the same code can run
+# Core: reporting, OSI data layer, playback logic, scene math, the weather model and texture compression. No Qt dependency, so the same code can run
 # in the headless engine later.
 add_library(vecosim_core STATIC
     about/bundled_sensor_models.cpp
@@ -44,6 +44,8 @@ add_library(vecosim_core STATIC
     platform/bundled_fmus.cpp
     platform/example_trace.cpp
     platform/example_systems.cpp
+    texture/block_compression.cpp
+    texture/rgba_image.cpp
     weather/weather_conditions.cpp
     weather/road_spray.cpp
     weather/road_wetness.cpp
@@ -53,6 +55,9 @@ target_include_directories(vecosim_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}/generated
 )
+# stb_dxt of stb (lib/stb, commit 2186693, MIT OR Unlicense): compresses textures into BC1 and BC3 blocks on the asset
+# workers (texture/block_compression.cpp), so that the driver does not compress them on the rendering thread.
+target_include_directories(vecosim_core SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/lib/stb)
 target_link_libraries(vecosim_core PUBLIC
     open_simulation_interface::open_simulation_interface_pic
     protobuf::libprotobuf

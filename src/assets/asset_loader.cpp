@@ -345,6 +345,7 @@ AssetLoader::LoadedAsset AssetLoader::LoadAsset(const std::filesystem::path& ass
         return loaded;
     }
     model->gltf = std::move(*gltf.model);
+    model->compressed_images = std::move(gltf.compressed_images);
     const auto external_files = StampFiles(GltfExternalFiles(model->gltf, geometry_file), stamp_reader_);
     loaded.changed_while_loading = ModifiedSince(external_files, load_start);
     loaded.files.insert(loaded.files.end(), external_files.begin(), external_files.end());

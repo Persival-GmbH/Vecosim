@@ -47,3 +47,6 @@
 [submodule "lib/lz4"]
 	path = lib/lz4
 	url = https://github.com/lz4/lz4.git
+[submodule "lib/stb"]
+	path = lib/stb
+	url = https://github.com/nothings/stb.git

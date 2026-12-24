@@ -110,5 +110,28 @@ TEST(TextureUploadFormatTest, UnusableImagesAreRejected) {
     EXPECT_FALSE(UploadFormatFor(MakeImage(1, 1, 4, TINYGLTF_COMPONENT_TYPE_INT, 4)).has_value());
 }
 
+TEST(CompressedUploadTest, BlockFormatsMapToS3tcFormats) {
+    EXPECT_EQ(CompressedInternalFormat(texture::BlockFormat::kBc1), kCompressedRgbS3tcDxt1);
+    EXPECT_EQ(CompressedInternalFormat(texture::BlockFormat::kBc3), kCompressedRgbaS3tcDxt5);
+}
+
+TEST(CompressedUploadTest, MipmapsAreUploadedOnlyForMipmapFilters) {
+    const texture::CompressedTexture texture = texture::CompressWithMipmaps(texture::RgbaImage {8, 4, std::vector<std::uint8_t>(std::size_t {8} * 4 * 4, 255)});
+    TextureSampling sampling;
+
+    sampling.generate_mipmaps = true;
+    EXPECT_EQ(UploadLevelCount(texture, sampling), 4U);  // 8x4, 4x2, 2x1, 1x1
+    sampling.generate_mipmaps = false;
+    EXPECT_EQ(UploadLevelCount(texture, sampling), 1U);
+}
+
+TEST(CompressedUploadTest, InvalidTexturesUploadNothing) {
+    texture::CompressedTexture texture = texture::CompressWithMipmaps(texture::RgbaImage {4, 4, std::vector<std::uint8_t>(std::size_t {4} * 4 * 4, 255)});
+    texture.levels[0].data.resize(3);
+
+    EXPECT_EQ(UploadLevelCount(texture, TextureSampling {}), 0U);
+    EXPECT_EQ(UploadLevelCount(texture::CompressedTexture {}, TextureSampling {}), 0U);
+}
+
 }  // namespace
 }  // namespace vecosim::render

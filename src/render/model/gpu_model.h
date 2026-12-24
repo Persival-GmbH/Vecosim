@@ -81,10 +81,11 @@ class GpuModel {
      * @param model The CPU model; must not be null. Kept alive by the GpuModel (textures are uploaded from it later).
      * @param uploader Creates the textures; nullptr for OpenGL.
      * @param animatable_nodes Indices of the nodes whose transforms a ModelPose may override.
+     * @param compressed_images Block-compressed texture of each image of the model, or null; see ModelTextures.
      * @return The GPU model. Primitives that cannot be drawn are skipped and listed in Warnings().
      */
     static std::unique_ptr<GpuModel> Create(std::shared_ptr<const tinygltf::Model> model, std::shared_ptr<TextureUploader> uploader = nullptr,
-                                            const std::vector<int>& animatable_nodes = {});
+                                            const std::vector<int>& animatable_nodes = {}, std::shared_ptr<const texture::CompressedImages> compressed_images = nullptr);
 
     ~GpuModel() = default;
     GpuModel(const GpuModel&) = delete;
@@ -177,7 +178,8 @@ class GpuModel {
         UniqueBuffer instance_buffer;
     };
 
-    GpuModel(std::shared_ptr<const tinygltf::Model> model, std::shared_ptr<TextureUploader> uploader, const std::vector<int>& animatable_nodes);
+    GpuModel(std::shared_ptr<const tinygltf::Model> model, std::shared_ptr<TextureUploader> uploader, const std::vector<int>& animatable_nodes,
+             std::shared_ptr<const texture::CompressedImages> compressed_images);
 
     void CreateInstanceBuffers();
     [[nodiscard]] bool BindPrimitive(const ProgramUniforms& uniforms, const GpuPrimitive& primitive, const glm::mat4& face_matrix, const FallbackTextures& fallbacks,
