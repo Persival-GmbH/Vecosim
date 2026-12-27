@@ -51,6 +51,21 @@ TEST(SystemModelTest, DefaultsToFirstComponentRealTimeAndNoEndTime) {
     EXPECT_FALSE(settings.stop_time);
     EXPECT_EQ(settings.end_type, EndType::kFirstComponent);
     EXPECT_EQ(settings.pacing, PacingMode::kRealTimeLimited);
+    EXPECT_EQ(settings.execution, ExecutionMode::kSequential);
+}
+
+// The execution mode: command line > system > sequential, headless or not.
+TEST(SystemModelTest, TheCommandLineOverridesTheExecutionModeOfTheSystem) {
+    SystemModel system = Stored();
+    system.execution = ExecutionMode::kParallel;
+    for (const bool headless : {false, true}) {
+        EXPECT_EQ(ResolveRunSettings(system, RunOverrides {}, headless).execution, ExecutionMode::kParallel);
+        RunOverrides overrides;
+        overrides.execution = ExecutionMode::kSequential;
+        EXPECT_EQ(ResolveRunSettings(system, overrides, headless).execution, ExecutionMode::kSequential);
+        overrides.execution = ExecutionMode::kParallel;
+        EXPECT_EQ(ResolveRunSettings(Stored(), overrides, headless).execution, ExecutionMode::kParallel);
+    }
 }
 
 // Headless runs ignore the stored pacing mode unless the command line sets one.

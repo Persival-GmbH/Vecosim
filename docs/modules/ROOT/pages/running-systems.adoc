@@ -94,7 +94,25 @@ A feedback loop, for example a closed-loop connection back to esmini, is broken 
 Vecosim reports this as an Info.
 
 All FMUs run inside the engine process and exchange their OSI messages by pointer, as OSMP defines.
-Each FMU is always called from the same thread.
+Each FMU is always called from the same thread, from its instantiation to its release, because GPU-based sensor models bind their graphics context to a thread.
+
+[#execution]
+=== Sequential and parallel execution
+
+The *Execution* property of the system (see xref:orchestration.adoc#the-system[The system]) decides how the FMUs of one time step are stepped:
+
+Sequential (default):: One FMU after another on one thread. This is safe for FMUs that are not thread-safe.
+Parallel:: FMUs that do not depend on each other step at the same time, each on a thread of its own. Two sensor models connected to the same esmini output are an example: on the time steps on which both fire, they run in parallel after esmini. A sensor model that is bound by its CPU processing then no longer waits for the others.
+
+Both modes give every FMU the same inputs at every time step, so deterministic FMUs produce the same outputs, and the recorded traces are the same.
+There is no pipelining: a sensor never gets data that is one step late.
+Vecosim steps the FMUs level by level: first those that need no other FMU's output of this step, then those that only need theirs, and so on.
+
+* An FMU that must not run at the same time as another one, for example because it is not thread-safe, can be excluded from parallel execution in its properties (*Always step alone*). It is then stepped alone, after the others of its level.
+* Event-driven nodes (trace writers, the visualizer) get the same messages in both modes; only the order of messages from different FMUs within one time step may differ.
+* If an FMU fails, the run stops as in the sequential mode, after the other FMUs of its level have finished their step. A crash or a hang of one FMU ends the run as in the sequential mode as well; the log names the FMU and the call.
+* An FMU whose model description says `canBeInstantiatedOnlyOncePerProcess` can be used only once per system in both modes.
+* Headless runs choose the mode with `vecosim-cli run --execution`, see xref:headless.adoc[Headless runs].
 
 [#trace-writer]
 == Recording traces

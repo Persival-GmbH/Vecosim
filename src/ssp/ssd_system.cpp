@@ -82,6 +82,7 @@ cosim::NodeModel ToNodeModel(const SsdComponent& component, const std::string& s
                                          Checked(ParseReal(geometry.x2), source, what), Checked(ParseReal(geometry.y2), source, what)};
     }
     node.ground_truth_input = component.ground_truth_input;
+    node.exclude_from_parallel = component.exclude_from_parallel;
     return node;
 }
 
@@ -134,6 +135,7 @@ SsdComponent FromNodeModel(const cosim::NodeModel& node) {
         component.geometry = SsdGeometry {FormatDouble(node.geometry->x1), FormatDouble(node.geometry->y1), FormatDouble(node.geometry->x2), FormatDouble(node.geometry->y2)};
     }
     component.ground_truth_input = node.ground_truth_input;
+    component.exclude_from_parallel = node.exclude_from_parallel;
     if (node.ground_truth_input) {
         // The model keeps only connected ports; the ground-truth input is a port of the visualizer as well.
         AddPort(component, *node.ground_truth_input, PortDirection::kInput);
@@ -165,6 +167,7 @@ cosim::SystemModel ToSystemModel(const SsdDocument& document, const std::string&
     }
     model.end_type = document.experiment.end_type.value_or(cosim::EndType::kFirstComponent);
     model.pacing = document.experiment.pacing;
+    model.execution = document.experiment.execution.value_or(cosim::ExecutionMode::kSequential);
     return model;
 }
 
@@ -191,6 +194,9 @@ SsdDocument FromSystemModel(const cosim::SystemModel& model) {
     }
     document.experiment.end_type = model.end_type;
     document.experiment.pacing = model.pacing;
+    if (model.execution != cosim::ExecutionMode::kSequential) {
+        document.experiment.execution = model.execution;  // the default is not written
+    }
     return document;
 }
 

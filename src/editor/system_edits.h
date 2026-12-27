@@ -232,7 +232,17 @@ ssp::SsdDocument SetStepSize(const ssp::SsdDocument& document, const std::string
 ssp::SsdDocument SetGroundTruthInput(const ssp::SsdDocument& document, const std::string& visualizer, const std::optional<std::string>& input);
 
 /**
- * @brief Sets the start and stop time, the end type and the pacing mode of the system; OpenMCx's
+ * @brief Excludes an FMU from the parallel execution mode, so that it is always stepped alone, or includes it again.
+ * @param document The system.
+ * @param component The FMU component.
+ * @param excluded Whether it is excluded.
+ * @return The edited system.
+ * @throws EditError for an unknown component or one that is not an FMU.
+ */
+ssp::SsdDocument SetExcludedFromParallelExecution(const ssp::SsdDocument& document, const std::string& component, bool excluded);
+
+/**
+ * @brief Sets the start and stop time, the end type, the pacing mode and the execution mode of the system; OpenMCx's
  * end type, if the file has one, is set to the effective end type (no value: first component), see
  * ssp::SetOpenMcxEndType().
  * @param document The system.

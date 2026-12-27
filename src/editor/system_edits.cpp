@@ -443,6 +443,16 @@ ssp::SsdDocument SetGroundTruthInput(const ssp::SsdDocument& document, const std
     return edited;
 }
 
+ssp::SsdDocument SetExcludedFromParallelExecution(const ssp::SsdDocument& document, const std::string& component, const bool excluded) {
+    ssp::SsdDocument edited = document;
+    ssp::SsdComponent& target = FindOrThrow(edited, component);
+    if (target.kind != cosim::NodeKind::kFmu) {
+        throw EditError(Quoted(component) + " is not an FMU.", "Only FMUs can be excluded from the parallel execution.");
+    }
+    target.exclude_from_parallel = excluded;
+    return edited;
+}
+
 ssp::SsdDocument SetExperiment(const ssp::SsdDocument& document, const ssp::SsdExperiment& settings) {
     const std::optional<cosim::Rational> start = ParseTime(settings.start_time, "start time");
     const std::optional<cosim::Rational> stop = ParseTime(settings.stop_time, "stop time");
@@ -455,6 +465,7 @@ ssp::SsdDocument SetExperiment(const ssp::SsdDocument& document, const ssp::SsdE
     experiment.stop_time = settings.stop_time;
     experiment.end_type = settings.end_type;
     experiment.pacing = settings.pacing;
+    experiment.execution = settings.execution;
     // OpenMCx's end type follows the effective one, so that reading the file again (where OpenMCx's end type applies
     // without Vecosim's) gives the same end type.
     ssp::SetOpenMcxEndType(experiment, settings.end_type.value_or(cosim::EndType::kFirstComponent));

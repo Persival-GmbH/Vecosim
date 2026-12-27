@@ -47,6 +47,10 @@ struct ExecutionPlan {
     /// Indices of the connections that close a cycle, ascending. Their consumer steps before their producer in a
     /// tick and so receives the producer's output of its previous step.
     std::vector<std::size_t> delayed_connections;
+    /// The nodes of `order` grouped by level, each level in execution order. A node's level is the length of the
+    /// longest chain of connections (without the delayed ones) that leads to it, so a node only depends on nodes of
+    /// lower levels within a tick: the nodes of one level can step at the same time (ExecutionMode::kParallel).
+    std::vector<std::vector<std::size_t>> levels;
 };
 
 /**
@@ -60,6 +64,9 @@ struct ExecutionPlan {
  *   reported once as Info. The rule depends only on the element order and the graph, so it is the same in every run.
  * - **Order:** the remaining graph is sorted topologically; among nodes that are ready at the same time the one
  *   with the lowest element index goes first.
+ * - **Levels:** the nodes of the order grouped by their longest chain of non-delayed connections from a node without
+ *   such inputs. The consumer of a delayed connection always has a lower level than its producer (or is the producer),
+ *   so stepping level by level gives every node the same inputs as stepping in order.
  *
  * @param nodes The nodes in element order.
  * @param connections The connections.

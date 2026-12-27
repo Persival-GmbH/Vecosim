@@ -94,7 +94,7 @@ In the `ssd:Annotations` of an `ssd:Component`:
 ----
 <ssd:Annotations>
   <ssc:Annotation type="de.persival.vecosim">
-    <vc:Component stepSize="1/50" groundTruthInput="OSMPIn[1]">
+    <vc:Component stepSize="1/50" excludeFromParallelExecution="true">
       <vc:Paths>
         <vc:Path parameter="xosc_path"/>
       </vc:Paths>
@@ -109,6 +109,9 @@ In the `ssd:Annotations` of an `ssd:Component`:
 
 |`vc:Component/@stepSize`
 |The step size of an FMU in seconds, as a decimal (`0.05`) or a fraction (`1/30`). Without it, the FMU's default step size applies, else 0.1 s.
+
+|`vc:Component/@excludeFromParallelExecution`
+|For an FMU: `true` steps it alone in the parallel execution mode (*Always step alone*). Without it, or with `false`, the FMU may step at the same time as others. `1` and `0` are accepted as well.
 
 |`vc:Component/@groundTruthInput`
 |For the visualizer: the input whose ground truth is the 3D scene, for example `OSMPIn[1]`. Without it, the first SensorView input is used.
@@ -127,7 +130,7 @@ In the `ssd:Annotations` of `ssd:DefaultExperiment`:
 ----
 <ssd:DefaultExperiment startTime="0" stopTime="10">
   <ssd:Annotations>
-    <ssc:Annotation type="de.persival.vecosim"><vc:Experiment endType="first-component" pacing="real-time-limited"/></ssc:Annotation>
+    <ssc:Annotation type="de.persival.vecosim"><vc:Experiment endType="first-component" pacing="real-time-limited" execution="parallel"/></ssc:Annotation>
   </ssd:Annotations>
 </ssd:DefaultExperiment>
 ----
@@ -141,9 +144,12 @@ In the `ssd:Annotations` of `ssd:DefaultExperiment`:
 
 |`pacing`
 |`real-time-limited` (*Real time*) or `unlimited` (*Unlimited*): the pacing a run in the GUI starts with. Without it, the GUI uses the last pacing chosen in the playback bar. Headless runs ignore it.
+
+|`execution`
+|`sequential` or `parallel` (*Execution*): whether FMUs that do not depend on each other step at the same time, see xref:running-systems.adoc#execution[Sequential and parallel execution]. Without it, `sequential` applies. `vecosim-cli run --execution` overrides it.
 |===
 
-Unknown values of `endType` and `pacing` are errors.
+Unknown values of `endType`, `pacing`, `execution` and `excludeFromParallelExecution` are errors.
 
 == OpenMCx settings
 

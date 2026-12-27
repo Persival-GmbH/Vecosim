@@ -14,6 +14,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QKeyEvent>
 #include <QLabel>
@@ -327,6 +328,41 @@ class PropertiesEditingTest : public QObject {
         QVERIFY(ReadFile(temp_->Path() / "three_nodes.ssd").find(R"(<vc:Experiment endType="end-time" pacing="unlimited"/>)") != std::string::npos);
         QVERIFY(Choose(QStringLiteral("system_pacing"), QStringLiteral("Not set")));
         QTRY_VERIFY(!tab_->Document()->experiment.pacing);
+    }
+
+    void TheExecutionModeIsSavedInTheSystem() {
+        QVERIFY(OpenAndShow());
+        QCOMPARE(tab_->Properties()->Property(QStringLiteral("Execution")), QStringLiteral("Sequential"));
+        QVERIFY(Choose(QStringLiteral("system_execution"), QStringLiteral("Parallel")));
+        QTRY_COMPARE(tab_->Document()->experiment.execution, std::optional<cosim::ExecutionMode>(cosim::ExecutionMode::kParallel));
+        QCOMPARE(*tab_->System()->UndoLabel(), std::string("Set Execution Mode"));
+
+        QVERIFY(tab_->Save());
+
+        QVERIFY(ReadFile(temp_->Path() / "three_nodes.ssd").find(R"(<vc:Experiment endType="end-time" execution="parallel"/>)") != std::string::npos);
+        // Back to the default, which is not stored.
+        QVERIFY(Choose(QStringLiteral("system_execution"), QStringLiteral("Sequential")));
+        QTRY_VERIFY(!tab_->Document()->experiment.execution);
+    }
+
+    void AnFmuCanBeExcludedFromParallelExecution() {
+        QVERIFY(OpenAndShow());
+        tab_->Scene()->SelectComponent("sensor");
+        auto* exclude = tab_->Properties()->findChild<QCheckBox*>(QStringLiteral("exclude_from_parallel"));
+        QVERIFY(exclude != nullptr);
+        QVERIFY(!exclude->isChecked());
+
+        exclude->click();
+
+        QTRY_VERIFY(editor::FindComponent(*tab_->Document(), "sensor")->exclude_from_parallel);
+        QCOMPARE(*tab_->System()->UndoLabel(), std::string("Exclude sensor from Parallel Execution"));
+        QVERIFY(tab_->Save());
+        QVERIFY(ReadFile(temp_->Path() / "three_nodes.ssd").find(R"(excludeFromParallelExecution="true")") != std::string::npos);
+        QVERIFY(tab_->Undo());
+        QVERIFY(!editor::FindComponent(*tab_->Document(), "sensor")->exclude_from_parallel);
+        // Only FMUs have it.
+        tab_->Scene()->SelectComponent("view");
+        QVERIFY(tab_->Properties()->findChild<QCheckBox*>(QStringLiteral("exclude_from_parallel")) == nullptr);
     }
 
     void AnEmptyEndTimeRunsUntilStopped() {

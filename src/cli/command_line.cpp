@@ -109,6 +109,8 @@ class RunParser {
             result.end_time = ParseEndTime(Value(name, inline_value));
         } else if (name == "--pacing") {
             result.pacing = ParsePacing(Value(name, inline_value));
+        } else if (name == "--execution") {
+            result.execution = ParseExecution(Value(name, inline_value));
         } else if (name == "--output-dir") {
             result.output_dir = std::filesystem::u8path(Value(name, inline_value));
         } else if (name == "--log-file") {
@@ -123,7 +125,7 @@ class RunParser {
             result.parent_pid = ParseProcessId(Value(name, inline_value));
         } else {
             throw UsageError("The option " + Quoted(name) + " is unknown.",
-                             "Use one of --end-time, --pacing, --output-dir, --log-file, --quiet and --verbose." + std::string(kSeeHelp));
+                             "Use one of --end-time, --pacing, --execution, --output-dir, --log-file, --quiet and --verbose." + std::string(kSeeHelp));
         }
     }
 
@@ -157,6 +159,9 @@ class RunParser {
         }
         if (name == "--pacing") {
             return "realtime";
+        }
+        if (name == "--execution") {
+            return "parallel";
         }
         if (name == "--control" || name == "--data") {
             return "tcp://127.0.0.1:41234";
@@ -192,6 +197,17 @@ class RunParser {
             return cosim::PacingMode::kUnlimited;
         }
         throw UsageError("The pacing " + Quoted(text) + " is unknown.", "Use --pacing realtime (never faster than real time) or --pacing unlimited (as fast as possible).");
+    }
+
+    static cosim::ExecutionMode ParseExecution(const std::string& text) {
+        if (text == "sequential") {
+            return cosim::ExecutionMode::kSequential;
+        }
+        if (text == "parallel") {
+            return cosim::ExecutionMode::kParallel;
+        }
+        throw UsageError("The execution mode " + Quoted(text) + " is unknown.",
+                         "Use --execution sequential (one FMU after another) or --execution parallel (independent FMUs at the same time).");
     }
 
     const std::vector<std::string>* arguments_;
@@ -247,6 +263,9 @@ std::string HelpText() {
            "  --end-time <seconds>   End time of the simulation, e.g. 10, 2.5 or 1/3; overrides the stop time of the\n"
            "                         system. A run needs an end time from the system or from this option.\n"
            "  --pacing <mode>        unlimited: as fast as possible (default); realtime: never faster than real time.\n"
+           "  --execution <mode>     sequential: step the FMUs one after another; parallel: step FMUs that do not depend\n"
+           "                         on each other at the same time, each on a thread of its own. Overrides the system's\n"
+           "                         execution mode (default: sequential).\n"
            "  --output-dir <folder>  Folder for the traces of all trace writers, instead of their own output folders.\n"
            "  --log-file <file>      Write the log to this file instead of the standard log folder.\n"
            "  --quiet                Print only errors; the log file still gets every message.\n"

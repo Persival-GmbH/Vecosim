@@ -5,9 +5,13 @@
 // parent then checks what the crash left behind: the log names the node and the FMI call, and the trace written so far
 // keeps its incomplete name and is readable. vecosim-cli (B7) will cover the same case as a separate process.
 
+#include <array>
 #include <atomic>
+#include <condition_variable>
+#include <csignal>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -102,6 +106,111 @@ TEST(CrashHandlerTest, TruncatesLongContextsButKeepsTheHint) {
     EXPECT_EQ(FormatCrashLine(tiny.data(), tiny.size(), "context", "cause"), tiny.size() - 1);
     EXPECT_EQ(FormatCrashLine(tiny.data(), 0, "context", "cause"), 0U);
 }
+
+// The folder of the parallel crash test; its own, since CTest may run both crash tests at the same time.
+std::filesystem::path ParallelCrashFolder() { return std::filesystem::path(VECOSIM_ENGINE_TEST_OUTPUT_DIR) / "parallel_crash"; }
+
+// Runs two sources in the parallel mode; the second one crashes on its worker thread. Does not return.
+void RunCrashingParallelSystem() {
+    const std::filesystem::path log = ParallelCrashFolder() / "parallel.log";
+    report::Reporter reporter;
+    reporter.AddSink(std::make_shared<report::LogFileSink>(log, std::vector<std::string> {"Vecosim engine crash test"}));
+    InstallCrashHandler(log);
+    auto system = test::System({test::FmuNode("calm", "TestSource", "1/10"), test::FmuNode("crashing", "TestSource", "1/10", {test::RealParameter("crash_at", 0.3)})}, {}, "1");
+    system.execution = cosim::ExecutionMode::kParallel;
+    EngineOptions options;
+    options.temporary_directory = ParallelCrashFolder() / "tmp";
+    SystemRunner runner(std::move(system), options, reporter);
+    runner.Load();
+    const std::atomic<bool> stop {false};
+    static_cast<void>(runner.Run(stop));
+}
+
+// The crash context is per thread, so a crash on a worker names the FMU that crashed there.
+TEST(CrashTest, ACrashOnAWorkerThreadNamesItsFmu) {
+    std::error_code error;
+    std::filesystem::remove_all(ParallelCrashFolder(), error);
+    std::filesystem::create_directories(ParallelCrashFolder());
+
+    EXPECT_DEATH(std::thread(RunCrashingParallelSystem).join(), "crashing: fmi2DoStep at t = 0\\.2");
+
+    const std::string log = test::ReadFile(ParallelCrashFolder() / "parallel.log");
+    EXPECT_NE(log.find("[Error] crashing: fmi2DoStep at t = 0.2"), std::string::npos) << log;
+
+    if (!HasFailure()) {
+        std::filesystem::remove_all(ParallelCrashFolder(), error);
+    }
+}
+
+TEST(CrashHandlerTest, EveryThreadHasItsOwnContext) {
+    const CrashScope scope("engine");
+    const char* other = "unset";
+    std::string fallback;
+    std::thread([&other, &fallback] {
+        other = CurrentCrashContext();
+        std::array<char, kCrashLineCapacity> buffer {};
+        const char* context = CrashContextOfThread(buffer.data(), buffer.size());
+        fallback = context != nullptr ? context : "none";
+        const CrashScope worker("worker");
+        EXPECT_STREQ(CurrentCrashContext(), "worker");
+        EXPECT_STREQ(CrashContextOfThread(buffer.data(), buffer.size()), "worker");
+    }).join();
+
+    EXPECT_EQ(other, nullptr);
+    // A thread without a scope of its own gets the contexts of the threads that have one.
+    EXPECT_EQ(fallback, "engine");
+    EXPECT_STREQ(CurrentCrashContext(), "engine");
+}
+
+TEST(CrashHandlerTest, AThreadWithoutAScopeGetsEveryActiveContext) {
+    std::array<char, kCrashLineCapacity> buffer {};
+    EXPECT_EQ(CrashContextOfThread(buffer.data(), buffer.size()), nullptr);
+    std::mutex mutex;
+    std::condition_variable changed;
+    bool entered = false;
+    bool leave = false;
+    std::thread worker([&] {
+        const CrashScope outer("camera: fmi2DoStep at t = 0.1 s");
+        const CrashScope inner("camera: nested call");  // only the innermost one counts
+        std::unique_lock<std::mutex> lock(mutex);
+        entered = true;
+        changed.notify_all();
+        changed.wait(lock, [&] { return leave; });
+    });
+    {
+        std::unique_lock<std::mutex> lock(mutex);
+        changed.wait(lock, [&] { return entered; });
+    }
+    const CrashScope engine("lidar: fmi2DoStep at t = 0.1 s");
+    std::string seen;
+    std::thread([&seen] {
+        std::array<char, kCrashLineCapacity> own {};
+        const char* context = CrashContextOfThread(own.data(), own.size());
+        seen = context != nullptr ? context : "none";
+    }).join();
+    {
+        const std::lock_guard<std::mutex> lock(mutex);
+        leave = true;
+    }
+    changed.notify_all();
+    worker.join();
+
+    // Both, in slot order.
+    EXPECT_NE(seen.find("camera: nested call"), std::string::npos) << seen;
+    EXPECT_NE(seen.find("lidar: fmi2DoStep at t = 0.1 s"), std::string::npos) << seen;
+    EXPECT_NE(seen.find(" or "), std::string::npos) << seen;
+    EXPECT_EQ(seen.find("camera: fmi2DoStep"), std::string::npos) << seen;
+}
+
+// A crash on a thread that Vecosim did not start, e.g. one of an FMU, names the call that was running.
+void CrashOnAThreadWithoutAScope() {
+    InstallCrashHandler({});
+    const CrashScope scope("lidar: fmi2DoStep at t = 0.4 s");
+    // SIGABRT, because Vecosim handles it on every platform.
+    std::thread([] { std::raise(SIGABRT); }).join();
+}
+
+TEST(CrashTest, ACrashOnAForeignThreadNamesTheRunningCall) { EXPECT_DEATH(std::thread(CrashOnAThreadWithoutAScope).join(), "lidar: fmi2DoStep at t = 0\\.4 s crashed"); }
 
 TEST(CrashHandlerTest, ScopesNestAndRestoreTheContext) {
     EXPECT_EQ(CurrentCrashContext(), nullptr);

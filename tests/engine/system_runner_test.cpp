@@ -523,6 +523,100 @@ TEST_F(SystemRunnerTest, DebugLoggingOfTheFmusCanBeSwitchedOn) {
     }
 }
 
+// A source at 100 Hz with two sensors at 20 Hz and 10 Hz on its output: the sensors fire on the same ticks and do not
+// depend on each other. Every output is recorded.
+cosim::SystemModel SourceWithTwoSensors(const std::filesystem::path& output, const cosim::ExecutionMode execution) {
+    auto system =
+        System({FmuNode("source", "TestSource", "1/100"), FmuNode("sensor_a", "TestSensor", "1/20"), FmuNode("sensor_b", "TestSensor", "1/10"),
+                TraceWriterNode("source_writer", output), TraceWriterNode("a_writer", output), TraceWriterNode("b_writer", output)},
+               {Connect("source", "OSMPSensorViewOut", "sensor_a", "OSMPSensorViewIn"), Connect("source", "OSMPSensorViewOut", "sensor_b", "OSMPSensorViewIn"),
+                Record("source", "OSMPSensorViewOut", "source_writer"), Record("sensor_a", "OSMPSensorDataOut", "a_writer"), Record("sensor_b", "OSMPSensorDataOut", "b_writer")},
+               "1");
+    system.execution = execution;
+    return system;
+}
+
+TEST_F(SystemRunnerTest, ParallelAndSequentialRunsGiveByteIdenticalTraces) {
+    const auto sequential = temp_.Path() / "sequential";
+    const auto parallel = temp_.Path() / "parallel";
+    ASSERT_EQ(Run(SourceWithTwoSensors(sequential, cosim::ExecutionMode::kSequential)), cosim::RunResult::kCompleted);
+    ASSERT_EQ(Run(SourceWithTwoSensors(parallel, cosim::ExecutionMode::kParallel)), cosim::RunResult::kCompleted);
+
+    // Within one folder the names differ only after the shared timestamp, so both lists are in the same order.
+    const auto sequential_files = FilesIn(sequential);
+    const auto parallel_files = FilesIn(parallel);
+    ASSERT_EQ(sequential_files.size(), 3U);
+    ASSERT_EQ(parallel_files.size(), 3U);
+    for (std::size_t file = 0; file < sequential_files.size(); ++file) {
+        const auto sequential_name = osi::ParseTraceFileName(sequential_files[file].filename().u8string());
+        const auto parallel_name = osi::ParseTraceFileName(parallel_files[file].filename().u8string());
+        ASSERT_TRUE(sequential_name && parallel_name);
+        EXPECT_EQ(parallel_name->custom, sequential_name->custom);
+        EXPECT_EQ(parallel_name->frames, sequential_name->frames);
+        const std::string bytes = test::ReadFile(sequential_files[file]);
+        EXPECT_FALSE(bytes.empty());
+        EXPECT_EQ(test::ReadFile(parallel_files[file]), bytes) << sequential_name->custom;
+        if (parallel_name->custom == "a_writer_sensor_a") {
+            EXPECT_EQ(Frames(parallel_files[file]).size(), 20U);
+        } else if (parallel_name->custom == "b_writer_sensor_b") {
+            EXPECT_EQ(Frames(parallel_files[file]).size(), 10U);
+        }
+    }
+    EXPECT_TRUE(Reported(report::Severity::kInfo, "test_system", "step in parallel"));
+}
+
+TEST_F(SystemRunnerTest, AnFmuErrorInTheParallelModeStopsTheRunCleanly) {
+    auto system = SourceWithTwoSensors(Output(), cosim::ExecutionMode::kParallel);
+    system.nodes[1].parameters.push_back(RealParameter("error_at", 0.15));
+
+    ASSERT_EQ(Run(system), cosim::RunResult::kFailed);
+
+    // sensor_a fails in its step at 0.1 s; sensor_b has stepped at 0.1 s at the same time.
+    EXPECT_TRUE(Reported(report::Severity::kError, "sensor_a", "fmi2DoStep at t = 0.1 s returned fmi2Error"));
+    EXPECT_EQ(Frames(Trace("a_writer_sensor_a")).size(), 2U);
+    EXPECT_EQ(Frames(Trace("b_writer_sensor_b")).size(), 2U);
+    ExpectEveryReportHasAHint(report::Severity::kError);
+    ExpectNoTemporaryFolders();
+}
+
+TEST_F(SystemRunnerTest, AFatalFmuInTheParallelModeStopsTheRun) {
+    auto system = SourceWithTwoSensors(Output(), cosim::ExecutionMode::kParallel);
+    system.nodes[2].parameters.push_back(RealParameter("fatal_at", 0.2));
+
+    ASSERT_EQ(Run(system), cosim::RunResult::kFailed);
+
+    EXPECT_TRUE(Reported(report::Severity::kError, "sensor_b", "fmi2Fatal"));
+    EXPECT_EQ(Frames(Trace("b_writer_sensor_b")).size(), 1U);
+}
+
+TEST_F(SystemRunnerTest, AnExcludedFmuIsSteppedAloneWithTheSameResults) {
+    const auto sequential = temp_.Path() / "sequential";
+    ASSERT_EQ(Run(SourceWithTwoSensors(sequential, cosim::ExecutionMode::kSequential)), cosim::RunResult::kCompleted);
+    auto system = SourceWithTwoSensors(Output(), cosim::ExecutionMode::kParallel);
+    system.nodes[2].exclude_from_parallel = true;
+
+    ASSERT_EQ(Run(system), cosim::RunResult::kCompleted);
+
+    EXPECT_TRUE(Reported(report::Severity::kInfo, "test_system", "Stepped alone: sensor_b."));
+    const auto expected = FilesIn(sequential);
+    const auto actual = FilesIn(Output());
+    ASSERT_EQ(actual.size(), expected.size());
+    for (std::size_t file = 0; file < expected.size(); ++file) {
+        EXPECT_EQ(test::ReadFile(actual[file]), test::ReadFile(expected[file])) << actual[file];
+    }
+}
+
+TEST_F(SystemRunnerTest, TheOncePerProcessCheckAlsoHoldsInTheParallelMode) {
+    auto twice = System({FmuNode("first", "TestSourceOncePerProcess", "1/10"), FmuNode("second", "TestSourceOncePerProcess", "1/10")}, {}, "1");
+    twice.execution = cosim::ExecutionMode::kParallel;
+    {
+        SystemRunner runner(twice, Options(), collecting_.reporter);
+        EXPECT_THROW(runner.Load(), cosim::ConfigurationError);
+    }
+    EXPECT_TRUE(Reported(report::Severity::kError, "first", "once per process"));
+    ExpectNoTemporaryFolders();
+}
+
 TEST(SanitizeFolderNameTest, KeepsSafeCharactersOnly) {
     EXPECT_EQ(SanitizeFolderName("camera-1_front"), "camera-1_front");
     EXPECT_EQ(SanitizeFolderName("../a b/\xC3\xA4"), "___a_b___");

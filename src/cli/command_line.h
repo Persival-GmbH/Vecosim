@@ -37,6 +37,7 @@ struct CommandLine {
     std::filesystem::path system;                     ///< `run`, `serve`: the SSD file.
     std::optional<cosim::Rational> end_time;          ///< `--end-time`: overrides the system's stop time.
     std::optional<cosim::PacingMode> pacing;          ///< `--pacing`: overrides the headless default Unlimited.
+    std::optional<cosim::ExecutionMode> execution;    ///< `--execution`: overrides the system's execution mode.
     std::optional<std::filesystem::path> output_dir;  ///< `--output-dir`: folder of all trace writers.
     std::optional<std::filesystem::path> log_file;    ///< `--log-file`: log file instead of the standard location.
     Verbosity verbosity = Verbosity::kNormal;         ///< `--quiet` / `--verbose`.

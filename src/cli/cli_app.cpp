@@ -30,6 +30,8 @@ namespace {
 
 std::string PacingName(const cosim::PacingMode pacing) { return pacing == cosim::PacingMode::kUnlimited ? "unlimited" : "realtime"; }
 
+std::string ExecutionName(const cosim::ExecutionMode execution) { return execution == cosim::ExecutionMode::kParallel ? "parallel" : "sequential"; }
+
 /// A headless run: owns the reporter and runs the system.
 class HeadlessRun {
    public:
@@ -74,7 +76,8 @@ class HeadlessRun {
             const cosim::RunSettings& settings = runner.Settings();
             reporter_.Submit({report::Severity::kInfo, name,
                               "The run starts at t = " + cosim::FormatSeconds(settings.start_time) +
-                                  " and ends at t = " + cosim::FormatSeconds(settings.stop_time.value_or(cosim::Rational(0))) + " (pacing " + PacingName(settings.pacing) + ").",
+                                  " and ends at t = " + cosim::FormatSeconds(settings.stop_time.value_or(cosim::Rational(0))) + " (pacing " + PacingName(settings.pacing) +
+                                  ", execution " + ExecutionName(settings.execution) + ").",
                               ""});
             return ReportRunEnd(reporter_, name, runner.Run(*environment_->stop_requested));
         } catch (const cosim::ReportedError& error) {

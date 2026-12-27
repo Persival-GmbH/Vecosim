@@ -89,6 +89,7 @@ FmuNode::FmuNode(FmuNodeParts parts, report::Reporter& reporter)
       parameters_(std::move(parts.parameters)),
       period_(parts.period),
       debug_logging_(parts.debug_logging),
+      exclude_from_parallel_(parts.exclude_from_parallel),
       reporter_(&reporter) {
     if (!fmu_) {
         throw std::invalid_argument("An FMU node needs an FMU.");

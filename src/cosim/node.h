@@ -54,7 +54,10 @@ struct StepOutcome {
  * Nodes without a period are event-driven built-ins: they have no outputs and receive each message
  * through OnMessage() exactly once, right after its producer stepped, and OnTickEnd() after each tick with messages.
  *
- * Every call comes from the thread that runs Simulation::Run(). Initialize(), FinishInitialization(), Step() and
+ * In the sequential execution mode every call comes from the thread that runs Simulation::Run(). In the parallel
+ * mode, every call of a node with a period that is not excluded from it comes from a worker thread of its own, the
+ * same one from Initialize() to Shutdown(), and Step() may run at the same time as Step() of other nodes; all other
+ * nodes are called from the thread of Simulation::Run(). Initialize(), FinishInitialization(), Step() and
  * OnMessage() may throw; a RuntimeError carries a complete report, any other exception is reported with its what().
  * The run then stops cleanly.
  */
@@ -78,6 +81,12 @@ class Node {
 
     /// @return The step size; no value for an event-driven built-in.
     [[nodiscard]] virtual std::optional<Rational> Period() const = 0;
+
+    /**
+     * @return Whether the node is stepped alone, never at the same time as another node, also in the parallel execution
+     * mode; e.g. an FMU that is not thread-safe. Such a node is called from the thread of Simulation::Run().
+     */
+    [[nodiscard]] virtual bool ExcludedFromParallelExecution() const { return false; }
 
     /**
      * @brief Prepares the node: for an FMU instantiate, set parameters, set up the experiment and enter the

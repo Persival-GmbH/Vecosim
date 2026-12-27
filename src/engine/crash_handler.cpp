@@ -28,8 +28,17 @@ namespace vecosim::engine {
 
 namespace {
 
-// Read by the crash handler; written by CrashScope on the engine thread. A signal handler can only reach global state.
-std::atomic<const char*> current_context {nullptr};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): read by the signal handler
+// Read by the crash handler; written by CrashScope. A signal handler can only reach global state. One per thread,
+// because FMUs may run on several threads at once (parallel execution mode): a fatal signal is handled on the thread
+// that caused it, which so finds its own context. Constant-initialized, so reading it needs no allocation.
+thread_local std::atomic<const char*> current_context {nullptr};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): read by the signal handler
+// The innermost context of every thread that is inside a CrashScope, for a crash on a thread without one, e.g. a thread
+// an FMU started itself. Each such thread holds one slot from its outermost scope to the end of it.
+constexpr std::size_t kActiveSlots = 64;
+std::array<std::atomic<const char*>, kActiveSlots> active_contexts {};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): read by the signal handler
+// The slot of this thread in active_contexts; kActiveSlots: none (all were taken, or the thread is in no scope).
+thread_local std::size_t active_slot = kActiveSlots;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): per thread
+constexpr const char* kContextSeparator = " or ";
 // File descriptor of the log file opened for appending; -1 if there is none.
 std::atomic<int> log_descriptor {-1};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): read by the signal handler
 
@@ -66,8 +75,10 @@ void WriteAll(const int descriptor, const char* data, std::size_t size) noexcept
 
 // Writes the crash line to stderr and the log file. Async-signal-safe.
 void ReportCrash(const char* cause) noexcept {
+    std::array<char, kCrashLineCapacity> contexts {};
+    const char* context = CrashContextOfThread(contexts.data(), contexts.size());
     std::array<char, kCrashLineCapacity> line {};
-    const std::size_t length = FormatCrashLine(line.data(), line.size(), current_context.load(), cause);
+    const std::size_t length = FormatCrashLine(line.data(), line.size(), context, cause);
 #ifdef _WIN32
     constexpr int kStandardError = 2;
 #else
@@ -152,11 +163,56 @@ void InstallHandlers() {
 
 }  // namespace
 
-CrashScope::CrashScope(std::string context) : context_(std::move(context)), previous_(current_context.exchange(context_.c_str())) {}
+CrashScope::CrashScope(std::string context) : context_(std::move(context)), previous_(current_context.exchange(context_.c_str())) {
+    if (active_slot < kActiveSlots) {
+        active_contexts.at(active_slot).store(context_.c_str());
+        return;
+    }
+    for (std::size_t slot = 0; slot < kActiveSlots; ++slot) {
+        const char* expected = nullptr;
+        if (active_contexts.at(slot).compare_exchange_strong(expected, context_.c_str())) {
+            active_slot = slot;
+            return;
+        }
+    }
+    // All slots are taken: a crash on a thread without a scope then cannot name this call.
+}
 
-CrashScope::~CrashScope() { current_context.store(previous_); }
+CrashScope::~CrashScope() {
+    current_context.store(previous_);
+    if (active_slot < kActiveSlots) {
+        active_contexts.at(active_slot).store(previous_);
+        if (previous_ == nullptr) {
+            active_slot = kActiveSlots;  // the outermost scope of this thread has ended
+        }
+    }
+}
 
 const char* CurrentCrashContext() noexcept { return current_context.load(); }
+
+const char* CrashContextOfThread(char* buffer, const std::size_t capacity) noexcept {
+    if (const char* own = current_context.load()) {
+        return own;
+    }
+    if (buffer == nullptr || capacity == 0) {
+        return nullptr;
+    }
+    std::size_t length = 0;
+    bool any = false;
+    for (const std::atomic<const char*>& slot : active_contexts) {
+        const char* context = slot.load();
+        if (context == nullptr) {
+            continue;
+        }
+        if (any) {
+            Append(buffer, capacity, length, kContextSeparator);
+        }
+        Append(buffer, capacity, length, context);
+        any = true;
+    }
+    buffer[length] = '\0';
+    return any ? buffer : nullptr;
+}
 
 std::size_t FormatCrashLine(char* buffer, const std::size_t capacity, const char* context, const char* cause) noexcept {
     if (buffer == nullptr || capacity == 0) {

@@ -61,24 +61,28 @@ struct NodeModel {
     std::optional<Geometry> geometry;        ///< Canvas position.
     /// Visualizer only: the input that is the ground-truth source, e.g. "OSMPIn[2]"; none: the default.
     std::optional<std::string> ground_truth_input;
+    /// Stepped alone, never at the same time as another node, also in the parallel execution mode.
+    bool exclude_from_parallel = false;
 };
 
 /// A co-simulation system in memory, independent of the SSP file format.
 struct SystemModel {
-    std::string name;                             ///< System name.
-    std::vector<NodeModel> nodes;                 ///< Nodes in element order; the order is part of the determinism.
-    std::vector<ModelConnection> connections;     ///< Connections in file order.
-    Rational start_time;                          ///< DefaultExperiment startTime.
-    std::optional<Rational> stop_time;            ///< DefaultExperiment stopTime.
-    EndType end_type = EndType::kFirstComponent;  ///< End type.
-    std::optional<PacingMode> pacing;             ///< Stored pacing mode, if any.
+    std::string name;                                      ///< System name.
+    std::vector<NodeModel> nodes;                          ///< Nodes in element order; the order is part of the determinism.
+    std::vector<ModelConnection> connections;              ///< Connections in file order.
+    Rational start_time;                                   ///< DefaultExperiment startTime.
+    std::optional<Rational> stop_time;                     ///< DefaultExperiment stopTime.
+    EndType end_type = EndType::kFirstComponent;           ///< End type.
+    std::optional<PacingMode> pacing;                      ///< Stored pacing mode, if any.
+    ExecutionMode execution = ExecutionMode::kSequential;  ///< Execution mode.
 };
 
 /// Settings given on the command line; each one overrides the system's value.
 struct RunOverrides {
-    std::optional<Rational> stop_time;  ///< --end-time.
-    std::optional<EndType> end_type;    ///< End type option.
-    std::optional<PacingMode> pacing;   ///< --pacing.
+    std::optional<Rational> stop_time;       ///< --end-time.
+    std::optional<EndType> end_type;         ///< End type option.
+    std::optional<PacingMode> pacing;        ///< --pacing.
+    std::optional<ExecutionMode> execution;  ///< --execution.
 };
 
 /// The step size of an FMU without a configured or declared step size: 100 ms.
@@ -94,7 +98,8 @@ Rational DefaultStepSize();
 Rational ResolvePeriod(const std::optional<Rational>& configured, const std::optional<Rational>& fmu_default);
 
 /**
- * @brief Resolves the settings of a run with the precedence command line > system > default.
+ * @brief Resolves the settings of a run with the precedence command line > system > default (also for the execution
+ * mode).
  *
  * Exception: headless runs ignore the pacing mode stored in the system and run Unlimited unless the command line says
  * otherwise, because pacing is a viewing preference of the GUI.

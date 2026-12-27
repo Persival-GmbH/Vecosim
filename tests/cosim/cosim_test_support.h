@@ -10,9 +10,11 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -79,12 +81,14 @@ struct StepCall {
  * @brief A node that records every call in a shared log and in its own lists.
  *
  * By default each step succeeds and produces "<node>.<output>@<time>" on every output. Tests replace the behavior with
- * the public hooks.
+ * the public hooks. The shared log may be written from several threads (parallel execution mode); a node's own lists
+ * are only written by the node's calls, which never overlap.
  */
 class FakeNode final : public Node {
    public:
-    FakeNode(std::string name, std::optional<Rational> period, std::vector<std::string> inputs, std::vector<std::string> outputs, std::vector<std::string>& log)
-        : name_(std::move(name)), period_(period), inputs_(std::move(inputs)), outputs_(std::move(outputs)), log_(&log) {}
+    FakeNode(std::string name, std::optional<Rational> period, std::vector<std::string> inputs, std::vector<std::string> outputs, std::vector<std::string>& log,
+             std::mutex& log_mutex)
+        : name_(std::move(name)), period_(period), inputs_(std::move(inputs)), outputs_(std::move(outputs)), log_(&log), log_mutex_(&log_mutex) {}
 
     [[nodiscard]] std::string Name() const override { return name_; }
 
@@ -94,8 +98,10 @@ class FakeNode final : public Node {
 
     [[nodiscard]] std::optional<Rational> Period() const override { return period_; }
 
+    [[nodiscard]] bool ExcludedFromParallelExecution() const override { return excluded_from_parallel; }
+
     void Initialize(const InitContext& context) override {
-        log_->push_back("init " + name_);
+        Log("init " + name_);
         init_context = context;
         if (on_initialize) {
             on_initialize();
@@ -107,7 +113,7 @@ class FakeNode final : public Node {
         for (const OsiBufferPtr& input : inputs) {
             entry += " " + Text(input);
         }
-        log_->push_back(entry);
+        Log(entry);
         if (on_finish_initialization) {
             on_finish_initialization();
         }
@@ -121,7 +127,7 @@ class FakeNode final : public Node {
             call.inputs.push_back(Text(input));
             entry += " " + Text(input);
         }
-        log_->push_back(entry);
+        Log(entry);
         steps.push_back(call);
         if (on_step) {
             return on_step(call);
@@ -130,7 +136,7 @@ class FakeNode final : public Node {
     }
 
     void OnMessage(const std::size_t input, const OsiBufferPtr& message) override {
-        log_->push_back("message " + name_ + " " + std::to_string(input) + " " + Text(message));
+        Log("message " + name_ + " " + std::to_string(input) + " " + Text(message));
         messages.push_back(Text(message));
         if (on_message) {
             on_message();
@@ -138,7 +144,7 @@ class FakeNode final : public Node {
     }
 
     void OnTickEnd(const Rational& time) override {
-        log_->push_back("tick end " + name_ + " t=" + time.ToString());
+        Log("tick end " + name_ + " t=" + time.ToString());
         tick_ends.push_back(time);
         if (on_tick_end) {
             on_tick_end();
@@ -146,7 +152,7 @@ class FakeNode final : public Node {
     }
 
     void Shutdown() noexcept override {
-        log_->push_back("shutdown " + name_);
+        Log("shutdown " + name_);
         shutdown_count += 1;
     }
 
@@ -181,8 +187,17 @@ class FakeNode final : public Node {
     std::vector<std::string> messages;                    ///< Text of all received messages.
     std::vector<Rational> tick_ends;                      ///< Times of all OnTickEnd() calls.
     int shutdown_count = 0;                               ///< Number of Shutdown() calls.
+    bool excluded_from_parallel = false;                  ///< Returned by ExcludedFromParallelExecution().
+    std::vector<std::thread::id> threads;                 ///< The thread of every call, in call order.
 
    private:
+    // Appends to the shared log and records the calling thread.
+    void Log(std::string entry) {
+        threads.push_back(std::this_thread::get_id());
+        const std::lock_guard<std::mutex> lock(*log_mutex_);
+        log_->push_back(std::move(entry));
+    }
+
     static std::vector<PortDescriptor> Descriptors(const std::vector<std::string>& names) {
         std::vector<PortDescriptor> ports;
         ports.reserve(names.size());
@@ -197,6 +212,7 @@ class FakeNode final : public Node {
     std::vector<std::string> inputs_;
     std::vector<std::string> outputs_;
     std::vector<std::string>* log_;
+    std::mutex* log_mutex_;
 };
 
 /// Builds a system of fake nodes by names and runs it.
@@ -251,13 +267,14 @@ class TestSystem {
     }
 
     std::vector<std::string> log;                ///< Calls of all nodes, in order.
+    std::mutex log_mutex;                        ///< Guards the log while a parallel run writes it.
     vecosim::test::CollectingReporter reporter;  ///< Collects the reports.
     FakeClock clock;                             ///< Wall clock for pacing.
     std::atomic<bool> stop {false};              ///< Stop flag passed to Run().
 
    private:
     FakeNode& AddNode(const std::string& name, const std::optional<Rational>& period, std::vector<std::string> inputs, std::vector<std::string> outputs) {
-        auto node = std::make_unique<FakeNode>(name, period, std::move(inputs), std::move(outputs), log);
+        auto node = std::make_unique<FakeNode>(name, period, std::move(inputs), std::move(outputs), log, log_mutex);
         raw_.push_back(node.get());
         nodes_.push_back(std::move(node));
         return *raw_.back();
@@ -284,6 +301,13 @@ inline RunSettings Unpaced(const std::optional<Rational>& stop_time, const EndTy
     settings.stop_time = stop_time;
     settings.end_type = end_type;
     settings.pacing = PacingMode::kUnlimited;
+    return settings;
+}
+
+/// Unpaced() in the parallel execution mode.
+inline RunSettings UnpacedParallel(const std::optional<Rational>& stop_time, const EndType end_type = EndType::kFirstComponent) {
+    RunSettings settings = Unpaced(stop_time, end_type);
+    settings.execution = ExecutionMode::kParallel;
     return settings;
 }
 

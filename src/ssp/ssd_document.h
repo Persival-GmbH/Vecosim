@@ -148,6 +148,8 @@ struct SsdComponent {
     /// Visualizer only: the input that is the ground-truth source, e.g. "OSMPIn[2]" (`groundTruthInput` in Vecosim's
     /// annotation); none: the first SensorView input, else the first input.
     std::optional<std::string> ground_truth_input;
+    /// Stepped alone in the parallel execution mode (`excludeFromParallelExecution="true"` in Vecosim's annotation).
+    bool exclude_from_parallel = false;
     /// Foreign content of the `ssd:Component` element: attributes such as description, other tools' annotations (e.g.
     /// OpenMCx's `com.avl.model.connect.ssp.component`, whose deltaTime follows the step size, see SetOpenMcxStepSize()).
     ForeignContent foreign;
@@ -160,10 +162,11 @@ struct SsdComponent {
 
 /// `ssd:DefaultExperiment` with Vecosim's settings.
 struct SsdExperiment {
-    std::optional<std::string> start_time;    ///< startTime as written.
-    std::optional<std::string> stop_time;     ///< stopTime as written.
-    std::optional<cosim::EndType> end_type;   ///< End type.
-    std::optional<cosim::PacingMode> pacing;  ///< Pacing mode; none: not stored, the GUI's last choice applies.
+    std::optional<std::string> start_time;          ///< startTime as written.
+    std::optional<std::string> stop_time;           ///< stopTime as written.
+    std::optional<cosim::EndType> end_type;         ///< End type.
+    std::optional<cosim::PacingMode> pacing;        ///< Pacing mode; none: not stored, the GUI's last choice applies.
+    std::optional<cosim::ExecutionMode> execution;  ///< Execution mode; none: not stored, sequential.
     /// Foreign content of `ssd:DefaultExperiment`, e.g. OpenMCx's `com.avl.model.connect.ssp.task` annotation, whose
     /// endType follows the end type (SetOpenMcxEndType()).
     ForeignContent foreign;
@@ -311,6 +314,20 @@ std::string_view PacingText(cosim::PacingMode pacing);
  * @return The pacing mode, or no value for other text.
  */
 std::optional<cosim::PacingMode> ParsePacing(std::string_view text);
+
+/**
+ * @brief Returns the text of an execution mode in Vecosim's annotation.
+ * @param execution The execution mode.
+ * @return "sequential" or "parallel".
+ */
+std::string_view ExecutionText(cosim::ExecutionMode execution);
+
+/**
+ * @brief Parses the execution mode of Vecosim's annotation.
+ * @param text "sequential" or "parallel".
+ * @return The execution mode, or no value for other text.
+ */
+std::optional<cosim::ExecutionMode> ParseExecution(std::string_view text);
 
 /**
  * @brief Checks whether a port name is an OSMP configuration variable such as "OSMPSensorViewInConfig" or

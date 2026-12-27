@@ -35,7 +35,7 @@ struct SsdReadResult {
  *   unknown types are Errors. ModelExchange is an Error.
  * - Paths: FMU sources and path parameters are resolved against the SSD folder; an absolute path is accepted, and one
  *   outside the SSD folder sets SsdDocument::absolute_outside_paths, so saving keeps such paths absolute. A trace writer's "output_folder" is always a path.
- * - Settings from Vecosim's annotation `de.persival.vecosim` (step size, path parameters, end type, pacing), else
+ * - Settings from Vecosim's annotation `de.persival.vecosim` (step size, path parameters, exclusion from parallel execution, end type, pacing, execution mode), else
  *   from OpenMCx's annotations (`com.avl.model.connect.ssp.task@endType`). Step size of an FMU: Vecosim's `stepSize`,
  *   else OpenMCx's `com.avl.model.connect.ssp.component@deltaTime`, else OpenMCx's common `task@deltaTime` (reported
  *   once as Info), else none, so the FMU's default applies. The text is kept as the component's step size.
