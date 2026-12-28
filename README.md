@@ -203,7 +203,8 @@ The Orchestration tab shows the system as a graph and edits it:
   out and to 100% while the keyboard focus is anywhere in the Orchestration tab. Undo, Redo, Delete and Select All act
   on the text of a field that has the keyboard focus, as in any text field; Delete and Select All act on the canvas
   only while the properties and the library do not have the focus. The editing and recording shortcuts do nothing
-  while the Visualization tab is shown. Help > Keyboard Shortcuts lists every shortcut of Vecosim.
+  while the Visualization tab is shown. Help > Keyboard Shortcuts lists every shortcut of Vecosim; Help > Keyboard
+  Shortcuts (Online), Quick Start and User Manual (F1) open the online documentation of the running version.
 - **Library** (left): the built-in nodes, the FMUs shipped with Vecosim (Bundled: the esmini scenario player and the
   lidar model "Lidar 32 layer"; the tooltip names the file and what the FMU needs), the FMUs added last (Recent FMUs; while there are none, a hint)
   and Add FMU....

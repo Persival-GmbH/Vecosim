@@ -49,6 +49,7 @@ endfunction()
 vecosim_add_gtest(vecosim_core_tests
     SOURCES
         about/bundled_sensor_models_test.cpp
+        about/online_help_test.cpp
         about/third_party_components_test.cpp
         about/third_party_notices_test.cpp
         data/data_model_test.cpp
@@ -206,6 +207,10 @@ vecosim_add_qtest(view_options_panel_test SOURCES gui/view_options_panel_test.cp
 vecosim_add_qtest(visualizing_elements_panel_test SOURCES gui/visualizing_elements_panel_test.cpp LIBRARIES vecosim_gui)
 
 # Render smoke test: needs xvfb-run and the example trace from Git LFS (not just its pointer file).
+# The release detection for the documentation links (cmake/VecosimReleaseBuild.cmake), on scratch Git repositories.
+add_test(NAME release_build_test
+    COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/release_build_test -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/release_build_test.cmake)
+
 add_executable(image_check smoke/image_check.cpp)
 target_link_libraries(image_check PRIVATE Qt6::Gui)
 

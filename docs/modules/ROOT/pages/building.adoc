@@ -72,6 +72,12 @@ build/src/cli/vecosim-cli run build/examples/systems/two_vehicles/two_vehicles.s
 The GUI finds its engine, `vecosim-cli`, in the build folder.
 To use another engine, set the environment variable `VECOSIM_ENGINE` to its path.
 
+The documentation entries of the Help menu link to the documentation of the running version.
+A checkout of a release tag `vX.Y.Z` links to version `X.Y` of this documentation; any other checkout, for example of `main`, links to the unreleased `dev` version, which describes `main`.
+A source folder without Git, such as a release archive, counts as a release.
+CMake decides this when it configures the build and prints it; configure again after checking out another commit.
+`-DVECOSIM_RELEASE_BUILD=ON` or `OFF` overrides it, for example for an archive of `main`.
+
 == Debian package
 
 The package has its own preset.

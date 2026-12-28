@@ -94,8 +94,10 @@ jobs:
           version: ${{ env.QT_VERSION }}
           cache: true
 
+      # A version tag (checked against the project version above) is a release: the Help menu links to its
+      # documentation, also if the shallow checkout should lack the tag (cmake/VecosimReleaseBuild.cmake).
       - name: Configure
-        run: cmake --preset package
+        run: cmake --preset package ${{ github.ref_type == 'tag' && '-DVECOSIM_RELEASE_BUILD=ON' || '' }}
 
       - name: Build
         run: cmake --build --preset package
@@ -197,7 +199,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
-          cmake --preset windows-package
+          cmake --preset windows-package ${{ github.ref_type == 'tag' && '-DVECOSIM_RELEASE_BUILD=ON' || '' }}
 
       - name: Save vcpkg binary cache
         if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true' && hashFiles('vcpkg-cache/**') != ''
