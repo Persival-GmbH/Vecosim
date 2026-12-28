@@ -220,6 +220,16 @@ jobs:
           $ErrorActionPreference = "Stop"
           $installer = Get-Item "build-package/vecosim-${{ needs.version.outputs.version }}-win64.exe"
           $installDir = "$env:ProgramFiles\Vecosim"
+          $classes = "Registry::HKEY_LOCAL_MACHINE\Software\Classes"
+          # Another application's default and "Open with" entry for .ssd, which installation and uninstallation must keep.
+          foreach ($key in @("$classes\.ssd", "$classes\.ssd\OpenWithProgids")) { if (-not (Test-Path $key)) { New-Item -Path $key | Out-Null } }
+          Set-Item -Path "$classes\.ssd" -Value "Other.Application.ssd"
+          New-ItemProperty -Path "$classes\.ssd\OpenWithProgids" -Name "Other.Application.ssd" -Value "" -PropertyType String | Out-Null
+          $extensionsBefore = @(".osi", ".ssd") | Where-Object { Test-Path "$classes\$_" }
+          $defaultsBefore = @{}
+          foreach ($extension in @(".osi", ".ssd")) {
+            $defaultsBefore[$extension] = if (Test-Path "$classes\$extension") { (Get-Item "$classes\$extension").GetValue("") } else { $null }
+          }
           $process = Start-Process -FilePath $installer.FullName -ArgumentList "/S" -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Installer failed with exit code $($process.ExitCode)" }
           foreach ($file in @("vecosim.exe", "Qt6Core.dll", "platforms\qwindows.dll", "msvcp140.dll", "assets\sky",
@@ -249,17 +259,29 @@ jobs:
           Write-Output $version
           if ($process.ExitCode -ne 0 -or $version -notmatch [regex]::Escape("${{ needs.version.outputs.version }}")) { throw "vecosim.exe --version failed" }
 
-          # .osi: offered under "Open with", but no default application is set.
-          $classes = "Registry::HKEY_LOCAL_MACHINE\Software\Classes"
-          if ($null -eq (Get-Item "$classes\.osi\OpenWithProgids").GetValue("Persival.Vecosim.osi")) { throw "Missing OpenWithProgids entry" }
-          if ($null -ne (Get-Item "$classes\.osi").GetValue("")) { throw "The installer must not set the default application of .osi" }
-          if (-not (Test-Path "$classes\Applications\vecosim.exe\SupportedTypes")) { throw "Missing SupportedTypes" }
+          # .osi and .ssd: offered under "Open with", but no default application is set.
+          foreach ($extension in @(".osi", ".ssd")) {
+            $progId = "Persival.Vecosim" + $extension
+            if ($null -eq (Get-Item "$classes\$extension\OpenWithProgids").GetValue($progId)) { throw "Missing OpenWithProgids entry for $extension" }
+            if ((Get-Item "$classes\$extension").GetValue("") -ne $defaultsBefore[$extension]) { throw "The installer must not change the default application of $extension" }
+            if ($null -eq (Get-Item "$classes\Applications\vecosim.exe\SupportedTypes").GetValue($extension)) { throw "Missing SupportedTypes entry for $extension" }
+            $command = (Get-Item "$classes\$progId\shell\open\command").GetValue("")
+            if ($command -ne "`"$installDir\vecosim.exe`" `"%1`"") { throw "Unexpected open command of ${progId}: $command" }
+          }
 
           # _? makes the uninstaller run in place and wait.
           $process = Start-Process -FilePath "$installDir\Uninstall.exe" -ArgumentList "/S", "_?=$installDir" -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($process.ExitCode)" }
           if (Test-Path "$installDir\vecosim.exe") { throw "vecosim.exe is still installed" }
-          if (Test-Path "$classes\Persival.Vecosim.osi") { throw "The ProgID is still registered" }
+          foreach ($extension in @(".osi", ".ssd")) {
+            if (Test-Path "$classes\Persival.Vecosim$extension") { throw "The ProgID of $extension is still registered" }
+            if ((Test-Path "$classes\$extension") -and ($extensionsBefore -notcontains $extension)) { throw "The key $extension is still there" }
+            if ((Test-Path "$classes\$extension\OpenWithProgids") -and $null -ne (Get-Item "$classes\$extension\OpenWithProgids").GetValue("Persival.Vecosim$extension")) { throw "The OpenWithProgids entry of $extension is still there" }
+          }
+          if (Test-Path "$classes\Applications\vecosim.exe") { throw "The application is still registered" }
+          if ((Get-Item "$classes\.ssd").GetValue("") -ne "Other.Application.ssd") { throw "The uninstaller changed the default application of .ssd" }
+          if ($null -eq (Get-Item "$classes\.ssd\OpenWithProgids").GetValue("Other.Application.ssd")) { throw "The uninstaller removed another application's entry" }
+          Remove-Item -Path "$classes\.ssd" -Recurse
           $userPath = (Get-Item "HKCU:\Environment").GetValue("Path", "", "DoNotExpandEnvironmentNames")
           if (($userPath -split ";") -contains "$installDir\bin") { throw "The user's PATH still contains $installDir\bin" }
           Write-Output "Installer test passed."

@@ -107,3 +107,17 @@ edit the files of the installation.
 | 5.4 | Rename the environment's `.gltf` file, open the trace again; rename it back, open the trace again | First an error names the missing file and the environment is missing; then it is drawn again | [ ] | [ ] |
 | 5.5 | Keep a copy of the environment's `.gltf` file; in the file, change one digit of a material's `baseColorFactor` (same length, e.g. `0.8` to `0.2`) and give it the copy's modification time (Linux: `touch -r <copy> <file>`; Windows PowerShell: `(Get-Item <file>).LastWriteTime = (Get-Item <copy>).LastWriteTime`); open the trace again, then choose View > Reload 3D Models | Opening again still shows the old color (size and time are unchanged); after Reload 3D Models the new color is shown | [ ] | [ ] |
 | 5.6 | View > Reload 3D Models during a live run and while nothing is shown | The models disappear for a moment and are loaded again; the run goes on; nothing happens without a scene | [ ] | [ ] |
+
+## 6. Desktop integration (installed package)
+
+Use a copy of an example system (Help > Open Example System writes one to `/tmp/vecosim-examples` or
+`%TEMP%\vecosim-examples`) and the example trace. Items 6.5 and 6.6 uninstall Vecosim, so run them last.
+
+| # | Check | Expected | Linux | Windows |
+|---|---|---|---|---|
+| 6.1 | Linux: in GNOME Files, look at the properties of `two_vehicles.ssd`, then double-click it, with Vecosim closed and again with Vecosim open | The type is "SSP system structure description"; Vecosim starts with the system in the Orchestration tab and does not run it, the title names the file; with Vecosim open, a second Vecosim window opens with the system | [ ] | n/a |
+| 6.2 | Linux: right-click the `.ssd` file, *Open With...*, choose the Text Editor with *Always use for this file type*; double-click it; reinstall the package (`sudo apt install --reinstall ./vecosim_<version>_amd64.deb`) and double-click again | Both times the Text Editor opens it; Vecosim is still offered under *Open With...* | [ ] | n/a |
+| 6.3 | Windows: right-click `two_vehicles.ssd` in Explorer, *Open with*; choose *Choose another app*, select Vecosim and make it the default (Windows 11: *Always*; Windows 10: *Always use this app to open .ssd files*, *OK*); double-click the file, with Vecosim closed and again with Vecosim open | Vecosim is offered before it is the default; then Vecosim starts with the system in the Orchestration tab and does not run it, the title names the file; with Vecosim open, a second Vecosim window opens with the system | n/a | [ ] |
+| 6.4 | Do the same with the example `.osi` trace (on Linux it opens with a double-click at once) | Vecosim is offered and opens the trace in the Visualization tab | [ ] | [ ] |
+| 6.5 | Windows: uninstall Vecosim; make Notepad the default application of `.ssd` files; install Vecosim again, double-click a `.ssd` file, then check *Open with* | Notepad still opens it; Vecosim is offered under *Open with* | n/a | [ ] |
+| 6.6 | Uninstall Vecosim (Linux: `sudo apt remove vecosim`; Windows: *Apps* in the settings); right-click a `.ssd` and a `.osi` file | Vecosim is no longer offered; the defaults chosen in 6.2 and 6.5 are kept | [ ] | [ ] |
