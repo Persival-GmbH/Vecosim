@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Persival GmbH
 # SPDX-License-Identifier: MPL-2.0
 
-# The Vecosim documentation as an Antora component. Unversioned for v1.0: the site has one version.
+# The Vecosim documentation as an Antora component. It has no version key on purpose: docs/antora-playbook.yml names
+# the working tree "dev", and its extension gives every release tag vX.Y.Z the version X.Y from the tag name.
 name: vecosim
 title: Vecosim
-version: ~
 nav:
   - modules/ROOT/nav.adoc
 asciidoc:

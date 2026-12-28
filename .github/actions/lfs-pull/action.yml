@@ -14,6 +14,12 @@ inputs:
     description: Paths to pull, as for `git lfs pull --include`, e.g. "docs/**"; empty for all LFS files.
     required: false
     default: ""
+  refs:
+    description: >-
+      Further refs, separated by spaces, whose LFS objects (limited to `include`) are fetched into the local LFS store
+      and cached too, but not checked out, e.g. release tags that are read from Git objects.
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -23,8 +29,12 @@ runs:
       shell: bash
       env:
         INCLUDE: ${{ inputs.include }}
+        REFS: ${{ inputs.refs }}
       run: |
-        git lfs ls-files --long ${INCLUDE:+--include "${INCLUDE}"} | cut -d ' ' -f 1 | sort > .lfs-objects.txt
+        {
+          git lfs ls-files --long ${INCLUDE:+--include "${INCLUDE}"}
+          for ref in ${REFS}; do git lfs ls-files --long ${INCLUDE:+--include "${INCLUDE}"} "${ref}"; done
+        } | cut -d ' ' -f 1 | sort -u > .lfs-objects.txt
         # The paths as part of the cache key, with only letters and digits.
         echo "scope=$(printf '%s' "${INCLUDE:-all}" | tr -c 'A-Za-z0-9' '_')" >> "${GITHUB_OUTPUT}"
 
@@ -40,6 +50,11 @@ runs:
       shell: bash
       env:
         INCLUDE: ${{ inputs.include }}
+        REFS: ${{ inputs.refs }}
       run: |
         rm .lfs-objects.txt
         git lfs pull ${INCLUDE:+--include "${INCLUDE}"}
+        if [ -n "${REFS}" ]; then
+          # shellcheck disable=SC2086 # the refs are split on purpose
+          git lfs fetch ${INCLUDE:+--include "${INCLUDE}"} origin ${REFS}
+        fi
