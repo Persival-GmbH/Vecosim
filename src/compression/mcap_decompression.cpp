@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Persival GmbH
 // SPDX-License-Identifier: MPL-2.0
 
-#include "engine/mcap_decompression.h"
+#include "compression/mcap_decompression.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <new>
 #include <stdexcept>
@@ -14,11 +15,19 @@
 
 #include "osi/trace_reader.h"
 
-namespace vecosim::engine {
+namespace vecosim::compression {
 
 namespace {
 
+/// The largest chunk that is decompressed. The uncompressed size is read from the file, so without a limit a small
+/// damaged or crafted chunk could make the process allocate and fill gigabytes before decompression fails.
+constexpr std::uint64_t kMaxUncompressedChunkSize = std::uint64_t {2} << 30U;
+
 std::string Allocate(const std::uint64_t size) {
+    if (size > kMaxUncompressedChunkSize) {
+        throw osi::TraceError("An MCAP chunk states an uncompressed size of " + std::to_string(size) + " bytes, more than the " + std::to_string(kMaxUncompressedChunkSize) +
+                              " bytes Vecosim decompresses.");
+    }
     std::string buffer;
     try {
         buffer.resize(static_cast<std::size_t>(size));
@@ -88,4 +97,4 @@ std::string DecompressMcapChunk(const std::string& compression, const std::strin
     throw osi::TraceError("An MCAP chunk is compressed with \"" + compression + "\"; OSI trace files use zstd, lz4 or no compression.");
 }
 
-}  // namespace vecosim::engine
+}  // namespace vecosim::compression

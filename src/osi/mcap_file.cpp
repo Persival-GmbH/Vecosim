@@ -142,9 +142,9 @@ McapFile::McapFile(const std::filesystem::path& path, McapDecompressor decompres
     if (!file_.is_open()) {
         throw TraceError("Cannot open trace file " + path.u8string());
     }
-    if (file_size < kMagicSize + kFooterSize + kMagicSize || ReadBytes(0, kMagicSize) != std::string(kMagic.begin(), kMagic.end()) ||
-        ReadBytes(file_size - kMagicSize, kMagicSize) != std::string(kMagic.begin(), kMagic.end())) {
-        throw TraceError(path.u8string() + " is no MCAP file, or it is incomplete (it does not start and end with the MCAP magic bytes).");
+    const std::string magic(kMagic.begin(), kMagic.end());
+    if (file_size < kMagicSize + kRecordPrefixSize || ReadBytes(0, kMagicSize) != magic) {
+        throw TraceError(path.u8string() + " is no MCAP file (it does not start with the MCAP magic bytes).");
     }
     const std::string what = "The header of " + path.u8string();
     // The header record follows the magic bytes.
@@ -158,8 +158,16 @@ McapFile::McapFile(const std::filesystem::path& path, McapDecompressor decompres
         throw TraceError(path.u8string() + " does not begin with an MCAP header record.");
     }
     profile_ = FieldReader(ReadBytes(header_offset, header_size), what).String();
-    position_ = header_offset + header_size;
-    ReadSummary(file_size);
+    data_start_ = header_offset + header_size;
+    position_ = data_start_;
+    // A file is complete when it ends with the magic bytes, after the footer.
+    incomplete_ = file_size < data_start_ + kFooterSize + kMagicSize || ReadBytes(file_size - kMagicSize, kMagicSize) != magic;
+    if (incomplete_) {
+        data_end_ = file_size;
+        ScanDataSection();
+        return;
+    }
+    ReadSummary(file_size - kMagicSize - kFooterSize);
 }
 
 std::string McapFile::ReadBytes(const std::uint64_t offset, const std::uint64_t size) {
@@ -178,8 +186,7 @@ std::string McapFile::ReadBytes(const std::uint64_t offset, const std::uint64_t 
     return bytes;
 }
 
-void McapFile::ReadSummary(const std::uint64_t file_size) {
-    const std::uint64_t footer_offset = file_size - kMagicSize - kFooterSize;
+void McapFile::ReadSummary(const std::uint64_t footer_offset) {
     const std::string footer = ReadBytes(footer_offset, kFooterSize);
     std::size_t offset = 0;
     const std::string what = "The footer of " + path_.u8string();
@@ -190,13 +197,20 @@ void McapFile::ReadSummary(const std::uint64_t file_size) {
     FieldReader fields(record.content, what);
     const auto summary_start = fields.Integer<std::uint64_t>();
     if (summary_start == 0) {
-        throw TraceError(path_.u8string() + " has no summary section, which an OSI multi channel trace file needs (an indexed MCAP file).");
+        // No summary: the schemas and channels are found in the data section.
+        data_end_ = footer_offset;
+        ScanDataSection();
+        return;
     }
     if (summary_start < position_ || summary_start > footer_offset) {
         throw TraceError("The footer of " + path_.u8string() + " points to a summary section outside the file.");
     }
     data_end_ = summary_start;
     ParseSummary(ReadBytes(summary_start, footer_offset - summary_start));
+    if (channels_.empty()) {
+        // The summary need not repeat the schema and channel records.
+        ScanDataSection();
+    }
 }
 
 void McapFile::ParseSummary(const std::string_view summary) {
@@ -204,24 +218,77 @@ void McapFile::ParseSummary(const std::string_view summary) {
     std::size_t offset = 0;
     while (offset < summary.size()) {
         const Record record = RecordAt(summary, offset, what);
-        FieldReader fields(record.content, what);
-        if (record.opcode == kSchema) {
-            McapSchema schema;
-            schema.id = fields.Integer<std::uint16_t>();
-            schema.name = fields.String();
-            schema.encoding = fields.String();
+        // Statistics, chunk indexes, metadata indexes and the like are not needed for reading in file order.
+        AddDefinition(record.opcode, record.content, what);
+    }
+}
+
+void McapFile::AddDefinition(const std::uint8_t opcode, const std::string_view content, const std::string& what) {
+    FieldReader fields(content, what);
+    if (opcode == kSchema) {
+        McapSchema schema;
+        schema.id = fields.Integer<std::uint16_t>();
+        schema.name = fields.String();
+        schema.encoding = fields.String();
+        if (std::none_of(schemas_.begin(), schemas_.end(), [&schema](const McapSchema& known) { return known.id == schema.id; })) {
             schemas_.push_back(std::move(schema));
-        } else if (record.opcode == kChannel) {
-            McapChannel channel;
-            channel.id = fields.Integer<std::uint16_t>();
-            channel.schema_id = fields.Integer<std::uint16_t>();
-            channel.topic = fields.String();
-            channel.message_encoding = fields.String();
-            channel.metadata = fields.Map();
+        }
+    } else if (opcode == kChannel) {
+        McapChannel channel;
+        channel.id = fields.Integer<std::uint16_t>();
+        channel.schema_id = fields.Integer<std::uint16_t>();
+        channel.topic = fields.String();
+        channel.message_encoding = fields.String();
+        channel.metadata = fields.Map();
+        if (std::none_of(channels_.begin(), channels_.end(), [&channel](const McapChannel& known) { return known.id == channel.id; })) {
             channels_.push_back(std::move(channel));
         }
-        // Statistics, chunk indexes, metadata indexes and the like are not needed for reading in file order.
     }
+}
+
+void McapFile::ScanDataSection() {
+    const std::string what = "The data section of " + path_.u8string();
+    std::uint64_t offset = data_start_;
+    // Only the prefix of message and index records is read. Every chunk is looked into, since writers put the schema
+    // and channel records into the chunk where a channel is first used, so a later chunk may bring a new channel.
+    while (offset + kRecordPrefixSize <= data_end_) {
+        const std::string prefix = ReadBytes(offset, kRecordPrefixSize);
+        FieldReader prefix_fields(prefix, what);
+        const auto opcode = prefix_fields.Integer<std::uint8_t>();
+        const auto size = prefix_fields.Integer<std::uint64_t>();
+        const std::uint64_t content_offset = offset + kRecordPrefixSize;
+        if (size > data_end_ - content_offset || opcode == kDataEnd) {
+            return;  // a record cut off at the end of an incomplete file, or the end of the data section
+        }
+        if (opcode == kSchema || opcode == kChannel) {
+            AddDefinition(opcode, ReadBytes(content_offset, size), what);
+        } else if (opcode == kChunk) {
+            const std::string records = ChunkRecords(ReadBytes(content_offset, size), what);
+            std::size_t position = 0;
+            while (position < records.size()) {
+                const Record record = RecordAt(records, position, what);
+                AddDefinition(record.opcode, record.content, what);
+            }
+        }
+        offset = content_offset + size;
+    }
+}
+
+std::string McapFile::ChunkRecords(const std::string_view content, const std::string& what) const {
+    FieldReader fields(content, what);
+    fields.Integer<std::uint64_t>();  // message start time
+    fields.Integer<std::uint64_t>();  // message end time
+    const auto uncompressed_size = fields.Integer<std::uint64_t>();
+    fields.Integer<std::uint32_t>();  // CRC of the uncompressed records, not verified
+    const std::string compression = fields.String();
+    const std::string_view records = fields.Bytes64();
+    if (compression.empty()) {
+        return std::string(records);
+    }
+    if (!decompressor_) {
+        throw TraceError("A chunk of " + path_.u8string() + " is compressed with \"" + compression + "\", which cannot be read here.");
+    }
+    return decompressor_(compression, records, uncompressed_size);
 }
 
 std::vector<McapOsiChannel> McapFile::OsiChannels() const {
@@ -249,13 +316,20 @@ std::vector<McapOsiChannel> McapFile::OsiChannels() const {
     return osi_channels;
 }
 
-std::optional<McapMessage> McapFile::NextMessage(const std::set<std::uint16_t>& channel_ids) {
+std::optional<McapMessage> McapFile::NextMessage(const std::set<std::uint16_t>& channel_ids, McapMessageLocation* location) {
     while (true) {
         if (std::optional<McapMessage> message = NextChunkMessage(channel_ids)) {
+            if (location != nullptr) {
+                *location = McapMessageLocation {chunk_offset_, last_chunk_record_};
+            }
             return message;
         }
+        const std::uint64_t record_offset = position_;
         bool end = false;
         if (std::optional<McapMessage> message = NextTopLevelMessage(channel_ids, end)) {
+            if (location != nullptr) {
+                *location = McapMessageLocation {record_offset, std::nullopt};
+            }
             return message;
         }
         if (end) {
@@ -264,11 +338,51 @@ std::optional<McapMessage> McapFile::NextMessage(const std::set<std::uint16_t>& 
     }
 }
 
+McapMessage McapFile::ReadMessageAt(const McapMessageLocation& location) {
+    const std::string what = "A message of " + path_.u8string();
+    if (location.record_offset < data_start_ || location.record_offset > data_end_ || data_end_ - location.record_offset < kRecordPrefixSize) {
+        throw TraceError(what + " is outside the data section (at offset " + std::to_string(location.record_offset) + ").");
+    }
+    const std::string prefix = ReadBytes(location.record_offset, kRecordPrefixSize);
+    FieldReader prefix_fields(prefix, what);
+    const auto opcode = prefix_fields.Integer<std::uint8_t>();
+    const auto size = prefix_fields.Integer<std::uint64_t>();
+    const std::uint64_t content_offset = location.record_offset + kRecordPrefixSize;
+    if (size > data_end_ - content_offset) {
+        throw TraceError(what + " reaches beyond the data section (at offset " + std::to_string(location.record_offset) + ").");
+    }
+    if (!location.offset_in_chunk) {
+        if (opcode != kMessage) {
+            throw TraceError(what + " is not at offset " + std::to_string(location.record_offset) + ".");
+        }
+        return ParseMessage(ReadBytes(content_offset, size), what);
+    }
+    if (opcode != kChunk) {
+        throw TraceError(what + " has no chunk at offset " + std::to_string(location.record_offset) + ".");
+    }
+    if (cached_chunk_offset_ != location.record_offset) {
+        cached_chunk_offset_.reset();
+        cached_chunk_ = ChunkRecords(ReadBytes(content_offset, size), what);
+        cached_chunk_offset_ = location.record_offset;
+    }
+    if (*location.offset_in_chunk >= cached_chunk_.size()) {
+        throw TraceError(what + " is not inside its chunk.");
+    }
+    auto offset = static_cast<std::size_t>(*location.offset_in_chunk);
+    const Record record = RecordAt(cached_chunk_, offset, what);
+    if (record.opcode != kMessage) {
+        throw TraceError(what + " is not at its place in its chunk.");
+    }
+    return ParseMessage(record.content, what);
+}
+
 std::optional<McapMessage> McapFile::NextChunkMessage(const std::set<std::uint16_t>& channel_ids) {
     const std::string what = "A chunk of " + path_.u8string();
     while (chunk_position_ < chunk_.size()) {
+        const std::size_t record_position = chunk_position_;
         const Record record = RecordAt(chunk_, chunk_position_, what);
         if (record.opcode == kMessage && channel_ids.count(MessageChannel(record.content, what)) > 0) {
+            last_chunk_record_ = record_position;
             return ParseMessage(record.content, what);
         }
     }
@@ -277,6 +391,7 @@ std::optional<McapMessage> McapFile::NextChunkMessage(const std::set<std::uint16
 
 std::optional<McapMessage> McapFile::NextTopLevelMessage(const std::set<std::uint16_t>& channel_ids, bool& end) {
     if (position_ + kRecordPrefixSize > data_end_) {
+        truncated_tail_ = incomplete_ && position_ < data_end_;
         end = true;
         return std::nullopt;
     }
@@ -287,8 +402,15 @@ std::optional<McapMessage> McapFile::NextTopLevelMessage(const std::set<std::uin
     const auto size = prefix_fields.Integer<std::uint64_t>();
     const std::uint64_t content_offset = position_ + kRecordPrefixSize;
     if (size > data_end_ - content_offset) {
+        if (incomplete_) {
+            // The record being written when the recording ended: everything before it is complete.
+            truncated_tail_ = true;
+            end = true;
+            return std::nullopt;
+        }
         throw TraceError(what + " contains a record that reaches beyond it (at offset " + std::to_string(position_) + ").");
     }
+    const std::uint64_t record_offset = position_;
     position_ = content_offset + size;
     if (opcode == kDataEnd) {
         end = true;
@@ -300,21 +422,8 @@ std::optional<McapMessage> McapFile::NextTopLevelMessage(const std::set<std::uin
             return ParseMessage(content, what);
         }
     } else if (opcode == kChunk) {
-        const std::string content = ReadBytes(content_offset, size);
-        FieldReader fields(content, what);
-        fields.Integer<std::uint64_t>();  // message start time
-        fields.Integer<std::uint64_t>();  // message end time
-        const auto uncompressed_size = fields.Integer<std::uint64_t>();
-        fields.Integer<std::uint32_t>();  // CRC of the uncompressed records, not verified
-        const std::string compression = fields.String();
-        const std::string_view records = fields.Bytes64();
-        if (compression.empty()) {
-            chunk_ = std::string(records);
-        } else if (!decompressor_) {
-            throw TraceError("A chunk of " + path_.u8string() + " is compressed with \"" + compression + "\", which cannot be read here.");
-        } else {
-            chunk_ = decompressor_(compression, records, uncompressed_size);
-        }
+        chunk_ = ChunkRecords(ReadBytes(content_offset, size), what);
+        chunk_offset_ = record_offset;
         chunk_position_ = 0;
     }
     return std::nullopt;

@@ -204,7 +204,7 @@ int main(int argc, char* argv[]) {
     parser.setApplicationDescription(QStringLiteral("Co-simulation and visualization of OSI sensor models"));
     parser.addHelpOption();
     parser.addVersionOption();
-    parser.addPositionalArgument(QStringLiteral("file"), QStringLiteral("OSI trace file (.osi) or system (.ssd) to open."));
+    parser.addPositionalArgument(QStringLiteral("file"), QStringLiteral("OSI trace file (.osi or .mcap) or system (.ssd) to open."));
     const QCommandLineOption log_file_option(QStringLiteral("log-file"), QStringLiteral("Write the log to <file> instead of the default location."), QStringLiteral("file"));
     const QCommandLineOption screenshot_option(QStringLiteral("screenshot"), QStringLiteral("Save the first rendered frame to <file> and quit."), QStringLiteral("file"));
     const QCommandLineOption screenshot_timeout_option(

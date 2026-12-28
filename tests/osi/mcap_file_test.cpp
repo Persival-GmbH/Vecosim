@@ -163,24 +163,121 @@ TEST_F(McapFileTest, AFileWithoutMessagesHasNone) {
     EXPECT_FALSE(mcap.NextMessage({1}));
 }
 
-TEST_F(McapFileTest, AFileWithoutSummaryIsRejected) {
+TEST_F(McapFileTest, AFileWithoutSummaryIsReadFromItsDataSection) {
     McapTestFile file = ThreeChannels();
     file.with_summary = false;
-    try {
-        const McapFile mcap(Write(file));
-        FAIL() << "no error";
-    } catch (const TraceError& error) {
-        EXPECT_NE(std::string(error.what()).find("no summary"), std::string::npos) << error.what();
-    }
+    McapFile mcap(Write(file));
+    EXPECT_FALSE(mcap.IsIncomplete());
+    ASSERT_EQ(mcap.OsiChannels().size(), 2U);
+    EXPECT_EQ(mcap.OsiChannels()[0].topic, "Sensor.OSMPSensorViewIn");
+    EXPECT_EQ(mcap.OsiChannels()[0].osi_version, "3.8.0");
+    EXPECT_EQ(ReadAll(mcap, {1}), (std::vector<std::string> {"sv1", "sv2", "sv3", "sv4"}));
+    EXPECT_FALSE(mcap.HasTruncatedTail());
+}
+
+// The end of the first chunk record of ThreeChannels() in its bytes.
+std::size_t FirstChunkEnd() {
+    McapTestFile first_chunk = ThreeChannels();
+    first_chunk.chunks.resize(1);
+    first_chunk.loose_messages.clear();
+    first_chunk.with_summary = false;
+    constexpr std::size_t kDataEndSize = 9 + 4;
+    constexpr std::size_t kFooterSize = 9 + 20;
+    return test::McapFileBytes(first_chunk).size() - kDataEndSize - kFooterSize - test::kMcapTestMagic.size();
+}
+
+TEST_F(McapFileTest, AnIncompleteFileIsReadUpToItsLastCompleteRecord) {
+    const std::string bytes = test::McapFileBytes(ThreeChannels());
+    // Cut inside the second chunk, as a crash while writing it would.
+    McapFile mcap(WriteBytes(bytes.substr(0, FirstChunkEnd() + 5)));
+    EXPECT_TRUE(mcap.IsIncomplete());
+    ASSERT_EQ(mcap.OsiChannels().size(), 2U);
+    EXPECT_EQ(ReadAll(mcap, {1}), (std::vector<std::string> {"sv1", "sv2"}));
+    EXPECT_TRUE(mcap.HasTruncatedTail());
+}
+
+TEST_F(McapFileTest, AnIncompleteFileCutBetweenRecordsHasNoTruncatedTail) {
+    const std::string bytes = test::McapFileBytes(ThreeChannels());
+    McapFile mcap(WriteBytes(bytes.substr(0, FirstChunkEnd())));
+    EXPECT_TRUE(mcap.IsIncomplete());
+    EXPECT_EQ(ReadAll(mcap, {2}), (std::vector<std::string> {"gt1"}));
+    EXPECT_FALSE(mcap.HasTruncatedTail());
+}
+
+TEST_F(McapFileTest, AFileCutBeforeItsFirstChannelHasNoChannels) {
+    const std::string bytes = test::McapFileBytes(ThreeChannels());
+    McapFile mcap(WriteBytes(bytes.substr(0, FirstChunkEnd() - 1)));
+    EXPECT_TRUE(mcap.OsiChannels().empty());
+    EXPECT_FALSE(mcap.NextMessage({1}));
+}
+
+TEST_F(McapFileTest, AnIncompleteFileFindsChannelsFirstDefinedInALaterChunk) {
+    McapTestFile file = ThreeChannels();
+    file.definitions_on_first_use = true;  // GroundTruth (id 2) is first used, and defined, in the second chunk
+    file.chunks.front() = {{1, 10, "sv1"}};
+    std::string bytes = test::McapFileBytes(file);
+    bytes.resize(bytes.size() - test::kMcapTestMagic.size());  // a crash before the end
+    McapFile mcap(WriteBytes(bytes));
+    EXPECT_TRUE(mcap.IsIncomplete());
+    ASSERT_EQ(mcap.OsiChannels().size(), 2U);
+    EXPECT_EQ(mcap.OsiChannels()[1].topic, "Truth");
+    EXPECT_EQ(ReadAll(mcap, {2}), (std::vector<std::string> {"gt2"}));
+}
+
+TEST_F(McapFileTest, ASummaryWithoutChannelsIsCompletedFromTheDataSection) {
+    McapTestFile file = ThreeChannels();
+    file.summary_with_definitions = false;
+    file.definitions_on_first_use = true;
+    McapFile mcap(Write(file));
+    EXPECT_FALSE(mcap.IsIncomplete());
+    ASSERT_EQ(mcap.OsiChannels().size(), 2U);
+    EXPECT_EQ(ReadAll(mcap, {1}), (std::vector<std::string> {"sv1", "sv2", "sv3", "sv4"}));
+}
+
+TEST_F(McapFileTest, AnIncompleteCompressedFileIsScannedWithTheDecompressor) {
+    McapTestFile file = ThreeChannels();
+    file.compression = "reverse";
+    file.compress = Reverse;
+    std::string bytes = test::McapFileBytes(file);
+    bytes.resize(bytes.size() - test::kMcapTestMagic.size());
+    const std::filesystem::path path = WriteBytes(bytes);
+    EXPECT_THROW(McapFile {path}, TraceError);  // the channels are only in the compressed chunks
+    const McapFile mcap(path, [](const std::string&, const std::string_view compressed, std::uint64_t) { return Reverse(compressed); });
+    EXPECT_EQ(mcap.OsiChannels().size(), 2U);
 }
 
 TEST_F(McapFileTest, OtherFilesAreRejected) {
     EXPECT_THROW(McapFile {WriteBytes("")}, TraceError);
     EXPECT_THROW(McapFile {WriteBytes(std::string(64, 'x'))}, TraceError);
     const std::string valid = test::McapFileBytes(ThreeChannels());
-    EXPECT_THROW(McapFile {WriteBytes(valid.substr(0, valid.size() - 1))}, TraceError);  // incomplete magic at the end
-    EXPECT_THROW(McapFile {WriteBytes(valid.substr(0, valid.size() / 2))}, TraceError);  // cut in the middle
+    EXPECT_THROW(McapFile {WriteBytes(valid.substr(0, test::kMcapTestMagic.size() + 4))}, TraceError);  // cut in the header
     EXPECT_THROW(McapFile {std::filesystem::path("does/not/exist.mcap")}, TraceError);
+}
+
+TEST_F(McapFileTest, MessagesAreReadAgainAtTheirLocations) {
+    McapFile mcap(Write(ThreeChannels()));
+    std::vector<McapMessageLocation> locations;
+    McapMessageLocation location;
+    while (mcap.NextMessage({1}, &location)) {
+        locations.push_back(location);
+    }
+    ASSERT_EQ(locations.size(), 4U);
+    EXPECT_TRUE(locations[0].offset_in_chunk);
+    EXPECT_FALSE(locations[3].offset_in_chunk);  // the message outside the chunks
+    EXPECT_EQ(mcap.ReadMessageAt(locations[3]).data, "sv4");
+    EXPECT_EQ(mcap.ReadMessageAt(locations[0]).data, "sv1");
+    EXPECT_EQ(mcap.ReadMessageAt(locations[2]).data, "sv3");
+    EXPECT_EQ(mcap.ReadMessageAt(locations[1]).data, "sv2");
+    EXPECT_EQ(mcap.ReadMessageAt(locations[1]).publish_time, 20U);
+}
+
+TEST_F(McapFileTest, ReadingAtAWrongLocationIsReported) {
+    McapFile mcap(Write(ThreeChannels()));
+    McapMessageLocation location;
+    ASSERT_TRUE(mcap.NextMessage({1}, &location));
+    EXPECT_THROW(mcap.ReadMessageAt(McapMessageLocation {0, std::nullopt}), TraceError);
+    EXPECT_THROW(mcap.ReadMessageAt(McapMessageLocation {location.record_offset, std::nullopt}), TraceError);  // a chunk, no message
+    EXPECT_THROW(mcap.ReadMessageAt(McapMessageLocation {location.record_offset, 1'000'000}), TraceError);
 }
 
 TEST_F(McapFileTest, ARecordReachingBeyondTheDataSectionIsReported) {

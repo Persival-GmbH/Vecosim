@@ -12,6 +12,7 @@
 #include "cosim/system_model.h"
 #include "fmi/fmu_interface.h"
 #include "osi/osi_message_type.h"
+#include "osi/trace_file_name.h"
 #include "ssp/ssd_document.h"
 
 namespace vecosim::editor {
@@ -87,6 +88,13 @@ std::optional<osi::OsiMessageType> TracePlayerMessageType(const ssp::SsdComponen
  *         in its name); no value if it looks playable.
  */
 std::optional<std::string> TraceFileProblem(const ssp::SsdComponent& player);
+
+/**
+ * @brief Returns the file format a trace writer writes.
+ * @param writer The trace writer.
+ * @return The format of its parameter "format"; kBinary if it has none; no value for an unknown format.
+ */
+std::optional<osi::TraceFileFormat> TraceWriterFormat(const ssp::SsdComponent& writer);
 
 }  // namespace vecosim::editor
 

@@ -105,10 +105,12 @@ TEST(ParameterTableTest, TheTraceWriterShowsItsOutputFolder) {
 
     const auto rows = ParameterRows(writer, &built_in);
 
-    ASSERT_EQ(rows.size(), 1U);
+    ASSERT_EQ(rows.size(), 2U);
     EXPECT_EQ(rows[0].value, "/data/output");
     EXPECT_TRUE(rows[0].is_path);
     EXPECT_TRUE(rows[0].modified);
+    EXPECT_EQ(rows[1].name, "format");
+    EXPECT_FALSE(rows[1].modified);
 }
 
 TEST(ParameterTableTest, AGuessedPathIsAPathAlsoWhenTheFileDoesNotMarkIt) {

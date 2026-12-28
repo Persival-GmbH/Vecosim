@@ -18,6 +18,7 @@
 #include "engine/trace_writer_node.h"
 #include "engine_test_support.h"
 #include "fmi/model_description.h"
+#include "osi/mcap_trace_reader.h"
 #include "osi/trace_reader.h"
 #include "support/collecting_reporter.h"
 #include "support/temp_directory.h"
@@ -109,6 +110,29 @@ TEST(TraceWriterNodeTest, WritesEveryMessageAndClosesTheTraceOnShutdown) {
 
     EXPECT_EQ(node.TracePath().filename(), "20261113T101500Z_sv_380_32112_2_writer.osi");
     EXPECT_EQ(test::FilesIn(directory.Path()).size(), 1U);
+    EXPECT_EQ(collecting.sink->Count(report::Severity::kInfo), 1U);
+}
+
+TEST(TraceWriterNodeTest, WritesAMultiChannelTraceInTheMcapFormat) {
+    const vecosim::test::TempDirectory directory;
+    vecosim::test::CollectingReporter collecting;
+    TraceWriterSettings settings = Settings(directory.Path());
+    settings.file_name.format = osi::TraceFileFormat::kMcap;
+    settings.topic = "source.OSMPSensorViewOut";
+    TraceWriterNode node("writer", settings, collecting.reporter);
+
+    node.Initialize(cosim::InitContext {});
+    EXPECT_EQ(node.TracePath().filename(), "20261113T101500Z_sv_380_32112_incomplete_writer.mcap");
+    node.OnMessage(0, SensorViewMessage(1));
+    node.OnMessage(0, SensorViewMessage(2));
+    // Flushed after every message: readable while still open.
+    EXPECT_EQ(osi::McapTraceReader(node.TracePath(), "", {}).FrameCount(), 2U);
+    node.Shutdown();
+
+    EXPECT_EQ(node.TracePath().filename(), "20261113T101500Z_sv_380_32112_2_writer.mcap");
+    osi::McapTraceReader reader(node.TracePath(), "source.OSMPSensorViewOut", {});
+    EXPECT_EQ(reader.FrameCount(), 2U);
+    EXPECT_EQ(reader.ReadHeader(1).timestamp, 2'000'000'000);
     EXPECT_EQ(collecting.sink->Count(report::Severity::kInfo), 1U);
 }
 

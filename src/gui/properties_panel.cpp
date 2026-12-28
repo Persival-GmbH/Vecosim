@@ -31,6 +31,7 @@
 #include "gui/parameter_table_view.h"
 #include "gui/sidebar_form.h"
 #include "gui/validated_line_edit.h"
+#include "osi/trace_file_name.h"
 
 namespace vecosim::gui {
 
@@ -600,6 +601,24 @@ void PropertiesPanel::AddTraceWriterRows(const ssp::SsdDocument& document, const
     layout->addWidget(field, 1);
     layout->addWidget(browse);
     AddRow(tr("Output folder"), row);
+
+    // Binary traces are the default and leave the parameter out of the file.
+    auto* format = new QComboBox(content_);  // NOLINT(cppcoreguidelines-owning-memory): owned by the form
+    format->setObjectName(QStringLiteral("format"));
+    format->addItem(tr("Binary trace (.osi)"), static_cast<int>(osi::TraceFileFormat::kBinary));
+    format->addItem(tr("Multi channel trace (.mcap)"), static_cast<int>(osi::TraceFileFormat::kMcap));
+    format->setToolTip(tr("File format of the trace: a binary OSI trace (.osi), or an MCAP file with one OSI channel (.mcap)"));
+    const std::optional<osi::TraceFileFormat> current_format = editor::TraceWriterFormat(writer);
+    format->setCurrentIndex(current_format ? format->findData(static_cast<int>(*current_format)) : -1);
+    format->setEnabled(editable_);
+    connect(format, &QComboBox::activated, this, [this, name, format, current_format] {
+        const auto chosen = static_cast<osi::TraceFileFormat>(format->currentData().toInt());
+        if (chosen != current_format) {
+            Commit([name, chosen](const ssp::SsdDocument& system) { return editor::SetTraceFormat(system, name, chosen); }, tr("Set Format of %1").arg(Text(name)),
+                   QStringLiteral("format"));
+        }
+    });
+    AddRow(tr("Format"), format);
 
     QString recorded = tr("Nothing: the input is not connected");
     for (const auto& connection : document.connections) {

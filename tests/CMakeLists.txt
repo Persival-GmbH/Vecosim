@@ -18,13 +18,14 @@ endif()
 
 # Adds a GoogleTest executable built from the given sources and registers its tests with CTest.
 function(vecosim_add_gtest name)
-    cmake_parse_arguments(ARG "" "" "SOURCES;LIBRARIES" ${ARGN})
+    cmake_parse_arguments(ARG "" "TEST_PREFIX" "SOURCES;LIBRARIES" ${ARGN})
     add_executable(${name} ${ARG_SOURCES})
     target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(${name} PRIVATE ${ARG_LIBRARIES} GTest::gtest GTest::gmock GTest::gtest_main)
     # With the code page of Vecosim's executables, since many tests load FMUs into the test process.
     vecosim_use_utf8_code_page(${name})
-    gtest_discover_tests(${name} DISCOVERY_MODE PRE_TEST)
+    # TEST_PREFIX tells apart the tests of executables built from the same sources.
+    gtest_discover_tests(${name} DISCOVERY_MODE PRE_TEST TEST_PREFIX "${ARG_TEST_PREFIX}")
 endfunction()
 
 # Adds a Qt Test executable. GUI tests run on the offscreen platform, so no display is needed.
@@ -56,6 +57,8 @@ vecosim_add_gtest(vecosim_core_tests
         osi/arena_message_test.cpp
         osi/host_vehicle_test.cpp
         osi/mcap_file_test.cpp
+        osi/mcap_trace_reader_test.cpp
+        osi/mcap_trace_writer_test.cpp
         osi/message_arena_pool_test.cpp
         osi/message_header_test.cpp
         osi/osi_normalization_test.cpp
@@ -100,6 +103,7 @@ vecosim_add_gtest(vecosim_core_tests
 # The license texts and libraries of the source tree are checked against the list of third-party components.
 target_compile_definitions(vecosim_core_tests PRIVATE VECOSIM_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_subdirectory(assets)
+add_subdirectory(compression)
 add_subdirectory(cosim)
 add_subdirectory(fmus)
 add_subdirectory(editor)
@@ -202,6 +206,7 @@ vecosim_add_qtest(surface_format_test SOURCES gui/surface_format_test.cpp LIBRAR
 vecosim_add_qtest(tcp_connection_dialog_test SOURCES gui/tcp_connection_dialog_test.cpp LIBRARIES vecosim_gui)
 vecosim_add_qtest(tcp_session_test SOURCES gui/tcp_session_test.cpp LIBRARIES vecosim_gui vecosim_cppzmq)
 vecosim_add_qtest(trace_loader_test SOURCES gui/trace_loader_test.cpp LIBRARIES vecosim_gui)
+target_compile_definitions(trace_loader_test PRIVATE VECOSIM_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 vecosim_add_qtest(trace_session_test SOURCES gui/trace_session_test.cpp LIBRARIES vecosim_gui)
 vecosim_add_qtest(view_options_panel_test SOURCES gui/view_options_panel_test.cpp LIBRARIES vecosim_gui)
 vecosim_add_qtest(visualizing_elements_panel_test SOURCES gui/visualizing_elements_panel_test.cpp LIBRARIES vecosim_gui)

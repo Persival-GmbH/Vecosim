@@ -35,12 +35,12 @@ TraceSession::~TraceSession() {
     reporter_->FlushRepeats();
 }
 
-void TraceSession::Open(const QString& path, const osi::OsiMessageType type) {
+void TraceSession::Open(const QString& path, const osi::OsiMessageType type, const QString& channel) {
     ResetTrace();
     opening_ = true;
     UpdateLoading();
     const quint64 generation = generation_;
-    QMetaObject::invokeMethod(loader_, [loader = loader_, path, type, generation] { loader->Open(path, type, generation); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(loader_, [loader = loader_, path, type, channel, generation] { loader->Open(path, type, channel, generation); }, Qt::QueuedConnection);
 }
 
 void TraceSession::Close() {

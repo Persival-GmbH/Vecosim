@@ -22,13 +22,16 @@ namespace vecosim::engine {
 struct TraceWriterSettings {
     std::filesystem::path folder;  ///< Output folder (absolute).
     /// Name of the trace file (OSI trace file naming convention): timestamp, message type, OSI version (of the
-    /// producer), protobuf version and custom part; `frames` is ignored.
+    /// producer), protobuf version, custom part and file format; `frames` is ignored.
     osi::TraceFileNameParts file_name;
+    /// Channel name in an `.mcap` file, the recorded output, e.g. "Esmini.OSMPSensorViewOut"; unused for `.osi`.
+    std::string topic;
 };
 
 /**
  * @brief The built-in trace writer: an event-driven node with exactly one input,
- * `OSMPIn`, that writes every message it receives to a binary OSI trace file.
+ * `OSMPIn`, that writes every message it receives to an OSI trace file: a binary trace (`.osi`) or a multi channel trace
+ * (`.mcap`) with one channel.
  *
  * Initialize() creates the file with the incomplete name; every message is written and flushed at once (the writer
  * receives one message per step of its producer), so the file is readable up to the last message after a crash.
@@ -78,7 +81,7 @@ class TraceWriterNode final : public cosim::Node {
     std::string name_;
     TraceWriterSettings settings_;
     report::Reporter* reporter_;
-    std::unique_ptr<osi::TraceWriter> writer_;
+    std::unique_ptr<osi::TraceFileWriter> writer_;
     std::filesystem::path trace_path_;
 };
 

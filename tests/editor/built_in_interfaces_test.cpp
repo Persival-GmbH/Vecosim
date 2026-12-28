@@ -10,16 +10,19 @@
 namespace vecosim::editor {
 namespace {
 
-TEST(BuiltInInterfacesTest, TheTraceWriterHasOneInputAndItsOutputFolder) {
+TEST(BuiltInInterfacesTest, TheTraceWriterHasOneInputItsOutputFolderAndItsFormat) {
     const fmi::FmuInterface trace_writer = TraceWriterInterface();
     ASSERT_EQ(trace_writer.ports.size(), 1U);
     EXPECT_EQ(trace_writer.ports[0].name, "OSMPIn");
     EXPECT_EQ(trace_writer.ports[0].kind, fmi::OsmpPortKind::kInput);
     EXPECT_TRUE(trace_writer.ports[0].message_type.empty());
-    ASSERT_EQ(trace_writer.parameters.size(), 1U);
+    ASSERT_EQ(trace_writer.parameters.size(), 2U);
     EXPECT_EQ(trace_writer.parameters[0].name, "output_folder");
     EXPECT_EQ(trace_writer.parameters[0].type, fmi::VariableType::kString);
     EXPECT_TRUE(trace_writer.parameters[0].looks_like_path);
+    EXPECT_EQ(trace_writer.parameters[1].name, "format");
+    EXPECT_EQ(trace_writer.parameters[1].type, fmi::VariableType::kString);
+    EXPECT_FALSE(trace_writer.parameters[1].looks_like_path);
     EXPECT_TRUE(trace_writer.problems.empty());
     EXPECT_TRUE(trace_writer.has_binary_for_platform);
 }

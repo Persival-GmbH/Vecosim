@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Persival GmbH
 // SPDX-License-Identifier: MPL-2.0
 
-#include "engine/mcap_decompression.h"
+#include "compression/mcap_decompression.h"
 
 #include <cstddef>
 #include <string>
@@ -13,7 +13,7 @@
 
 #include "osi/trace_reader.h"
 
-namespace vecosim::engine {
+namespace vecosim::compression {
 
 namespace {
 
@@ -75,6 +75,13 @@ TEST(McapDecompressionTest, DamagedDataIsAnError) {
     EXPECT_THROW(DecompressMcapChunk("lz4", lz4.substr(0, lz4.size() / 2), records.size()), osi::TraceError);
 }
 
+TEST(McapDecompressionTest, AnImplausibleUncompressedSizeIsAnErrorBeforeAllocating) {
+    const std::string records = Records();
+    constexpr std::uint64_t kHundredGigabytes = std::uint64_t {100} << 30U;
+    EXPECT_THROW(DecompressMcapChunk("zstd", Zstd(records), kHundredGigabytes), osi::TraceError);
+    EXPECT_THROW(DecompressMcapChunk("lz4", Lz4(records), kHundredGigabytes), osi::TraceError);
+}
+
 TEST(McapDecompressionTest, OtherCompressionsAreAnError) {
     try {
         DecompressMcapChunk("bz2", "data", 4);
@@ -84,4 +91,4 @@ TEST(McapDecompressionTest, OtherCompressionsAreAnError) {
     }
 }
 
-}  // namespace vecosim::engine
+}  // namespace vecosim::compression

@@ -448,6 +448,22 @@ class PropertiesEditingTest : public QObject {
         QCOMPARE(parameter->value, (temp_->Path() / "output").generic_u8string());
     }
 
+    void TheFormatOfATraceWriterIsChosenInItsProperties() {
+        // Binary traces are the default and leave the parameter out; MCAP sets it.
+        QVERIFY(AddUntitledTraceWriter());
+        auto* format = tab_->Properties()->findChild<QComboBox*>(QStringLiteral("format"));
+        QVERIFY(format != nullptr);
+        QCOMPARE(format->currentText(), QStringLiteral("Binary trace (.osi)"));
+        QVERIFY(Parameter(*tab_->Document(), "TraceWriter", "format") == nullptr);
+
+        QVERIFY(Choose(QStringLiteral("format"), QStringLiteral("Multi channel trace (.mcap)")));
+        QTRY_VERIFY(Parameter(*tab_->Document(), "TraceWriter", "format") != nullptr);
+        QCOMPARE(Parameter(*tab_->Document(), "TraceWriter", "format")->value, std::string("mcap"));
+
+        QVERIFY(Choose(QStringLiteral("format"), QStringLiteral("Binary trace (.osi)")));
+        QTRY_VERIFY(Parameter(*tab_->Document(), "TraceWriter", "format") == nullptr);
+    }
+
     void BrowseChoosesTheOutputFolder() {
         QVERIFY(AddUntitledTraceWriter());
         const std::filesystem::path browsed = temp_->Path() / "browsed";

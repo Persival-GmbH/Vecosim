@@ -34,12 +34,14 @@ class RecordingSink : public report::ReportSink {
 // Opens the trace and returns its info; the loader runs in the test thread, so Opened() is emitted synchronously.
 std::optional<TraceInfo> OpenTrace(TraceLoader& loader, const QString& path) {
     const QSignalSpy opened(&loader, &TraceLoader::Opened);
-    loader.Open(path, osi::OsiMessageType::kSensorData, kGeneration);
+    loader.Open(path, osi::OsiMessageType::kSensorData, QString(), kGeneration);
     if (opened.count() != 1) {
         return std::nullopt;
     }
     return opened.at(0).at(0).value<TraceInfo>();
 }
+
+QString Fixture(const char* name) { return QStringLiteral(VECOSIM_SOURCE_DIR "/tests/data/mcap/") + QString::fromLatin1(name); }
 }  // namespace
 
 /// The loader lives in the test thread here; its queued loads run when the test waits for a signal.
@@ -103,6 +105,45 @@ class TraceLoaderTest : public QObject {
         QVERIFY(sink->Reports().front().message.find("3.1.0") != std::string::npos);
     }
 
+    static void OpensAChannelOfACompressedMcapTrace() {
+        // zstd, decompressed with the copy of zstd inside KTX-Software that the GUI uses.
+        TraceLoader loader(std::make_shared<report::Reporter>());
+        const QSignalSpy opened(&loader, &TraceLoader::Opened);
+        QSignalSpy loaded(&loader, &TraceLoader::FrameLoaded);
+        loader.Open(Fixture("sv_gt_zstd.mcap"), osi::OsiMessageType::kSensorData, QStringLiteral("Esmini.OSMPGroundTruth"), kGeneration);
+
+        QCOMPARE(opened.count(), 1);
+        const auto info = opened.at(0).at(0).value<TraceInfo>();
+        QCOMPARE(info.type, osi::OsiMessageType::kGroundTruth);
+        QCOMPARE(info.timestamps, (std::vector<std::optional<std::int64_t>> {10'000'000'000, 10'200'000'000}));
+
+        static_cast<void>(loader.RequestFrame(1));
+        QVERIFY(loaded.wait(kWaitMilliseconds));
+        const auto frame = loaded.at(0).at(0).value<data::Frame>();
+        QCOMPARE(frame.data->sensor_view(0).global_ground_truth().host_vehicle_id().value(), std::uint64_t {102});
+    }
+
+    static void OpensAnLz4CompressedMcapTrace() {
+        TraceLoader loader(std::make_shared<report::Reporter>());
+        const QSignalSpy opened(&loader, &TraceLoader::Opened);
+        loader.Open(Fixture("sv_lz4.mcap"), osi::OsiMessageType::kSensorData, QString(), kGeneration);
+        QCOMPARE(opened.count(), 1);
+        QCOMPARE(opened.at(0).at(0).value<TraceInfo>().type, osi::OsiMessageType::kSensorView);
+        QCOMPARE(opened.at(0).at(0).value<TraceInfo>().timestamps.size(), std::size_t {5});
+    }
+
+    static void AnMcapTraceWithSeveralChannelsNeedsAChannel() {
+        auto sink = std::make_shared<RecordingSink>();
+        auto reporter = std::make_shared<report::Reporter>();
+        reporter->AddSink(sink);
+        TraceLoader loader(reporter);
+        const QSignalSpy failed(&loader, &TraceLoader::OpenFailed);
+        loader.Open(Fixture("sv_gt_zstd.mcap"), osi::OsiMessageType::kSensorData, QString(), kGeneration);
+        QCOMPARE(failed.count(), 1);
+        QCOMPARE(sink->Reports().size(), std::size_t {1});
+        QVERIFY(sink->Reports().front().message.find("2 OSI channels") != std::string::npos);
+    }
+
     static void NumbersRequestsInIncreasingOrder() {
         TraceLoader loader(std::make_shared<report::Reporter>());
 
@@ -117,7 +158,7 @@ class TraceLoaderTest : public QObject {
         TraceLoader loader(std::make_shared<report::Reporter>());
         QSignalSpy loaded(&loader, &TraceLoader::FrameLoaded);
         const QSignalSpy failed(&loader, &TraceLoader::FrameFailed);
-        loader.Open(trace_path_, osi::OsiMessageType::kSensorData, kGeneration);
+        loader.Open(trace_path_, osi::OsiMessageType::kSensorData, QString(), kGeneration);
 
         static_cast<void>(loader.RequestFrame(1));
         const quint64 latest = loader.RequestFrame(2);
@@ -137,7 +178,7 @@ class TraceLoaderTest : public QObject {
         TraceLoader loader(std::make_shared<report::Reporter>());
         QSignalSpy failed(&loader, &TraceLoader::FrameFailed);
         const QSignalSpy loaded(&loader, &TraceLoader::FrameLoaded);
-        loader.Open(trace_path_, osi::OsiMessageType::kSensorData, kGeneration);
+        loader.Open(trace_path_, osi::OsiMessageType::kSensorData, QString(), kGeneration);
 
         const quint64 request = loader.RequestFrame(0);
 

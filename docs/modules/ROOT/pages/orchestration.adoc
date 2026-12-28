@@ -218,6 +218,8 @@ Vecosim saves it relative to the system file.
 A relative folder needs a saved system.
 A trace writer without an output folder is an error, so a system with one does not run.
 
+*Format*: *Binary trace (.osi)*, the default, or *Multi channel trace (.mcap)*.
+
 === A trace player
 
 *Trace file*: the `.osi` or `.mcap` file to play, typed or chosen with *Browse...*.

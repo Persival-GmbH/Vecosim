@@ -22,7 +22,7 @@ Other tools such as easySSP and OpenMCx read the same files.
 |The visualizer, with the inputs `OSMPIn[1]`, `OSMPIn[2]` and so on.
 
 |`ssd:Component` with `type="application/x-vecosim-trace-writer"` and `source="urn:de.persival.vecosim:trace-writer"`
-|A trace writer, with the input `OSMPIn` and the String parameter `output_folder`.
+|A trace writer, with the input `OSMPIn`, the String parameter `output_folder` and the optional String parameter `format` (`osi`, the default, or `mcap`).
 
 |`ssd:Component` with `type="application/x-vecosim-trace-player"` and `source="urn:de.persival.vecosim:trace-player"`
 |A trace player, with the output `OSMPOut`, the String parameter `trace_file` (the `.osi` or `.mcap` file to play) and the optional String parameter `channel` (the topic of the `.mcap` channel to play). An optional step size in `vc:Component` overrides the interval of the trace.

@@ -34,7 +34,11 @@ bool IsNamePartCharacter(const char character) {
     return byte < 0x80U && (std::isalnum(byte) != 0 || character == '-' || character == '_' || character == '.');
 }
 
-constexpr std::string_view kExtension = ".osi";
+constexpr std::string_view kBinaryExtension = ".osi";
+constexpr std::string_view kMcapExtension = ".mcap";
+
+bool EndsWith(const std::string_view text, const std::string_view suffix) { return text.size() > suffix.size() && text.substr(text.size() - suffix.size()) == suffix; }
+
 constexpr std::size_t kTimestampLength = 16;  // YYYYMMDDTHHMMSSZ
 constexpr std::size_t kDatePartLength = 8;
 
@@ -57,11 +61,28 @@ std::string_view NextField(std::string_view& text) {
 
 }  // namespace
 
+std::string_view ToString(const TraceFileFormat format) { return format == TraceFileFormat::kMcap ? "mcap" : "osi"; }
+
+std::optional<TraceFileFormat> TraceFileFormatFromName(const std::string_view name) {
+    if (name == "osi") {
+        return TraceFileFormat::kBinary;
+    }
+    if (name == "mcap") {
+        return TraceFileFormat::kMcap;
+    }
+    return std::nullopt;
+}
+
+std::string_view TraceFileExtension(const TraceFileFormat format) { return format == TraceFileFormat::kMcap ? kMcapExtension : kBinaryExtension; }
+
 std::optional<TraceFileNameParts> ParseTraceFileName(std::string_view file_name) {
-    if (file_name.size() <= kExtension.size() || file_name.substr(file_name.size() - kExtension.size()) != kExtension) {
+    TraceFileFormat format = TraceFileFormat::kBinary;
+    if (EndsWith(file_name, kMcapExtension)) {
+        format = TraceFileFormat::kMcap;
+    } else if (!EndsWith(file_name, kBinaryExtension)) {
         return std::nullopt;
     }
-    file_name.remove_suffix(kExtension.size());
+    file_name.remove_suffix(TraceFileExtension(format).size());
     const bool has_custom = std::count(file_name.begin(), file_name.end(), '_') >= 5;
     const std::string_view timestamp = NextField(file_name);
     const std::string_view type = NextField(file_name);
@@ -72,8 +93,8 @@ std::optional<TraceFileNameParts> ParseTraceFileName(std::string_view file_name)
     if (!IsTimestamp(timestamp) || !message_type || !IsDigits(osi_version) || !IsDigits(protobuf_version) || (frames != kIncompleteFrameCount && !IsDigits(frames))) {
         return std::nullopt;
     }
-    TraceFileNameParts parts {std::string(timestamp),        *message_type, std::string(osi_version),
-                              std::string(protobuf_version), std::nullopt,  has_custom ? std::string(file_name) : std::string()};
+    TraceFileNameParts parts {
+        std::string(timestamp), *message_type, std::string(osi_version), std::string(protobuf_version), std::nullopt, has_custom ? std::string(file_name) : std::string(), format};
     if (frames != kIncompleteFrameCount) {
         try {
             parts.frames = static_cast<std::size_t>(std::stoull(std::string(frames)));
@@ -101,7 +122,7 @@ std::string FormatTraceFileName(const TraceFileNameParts& parts) {
     if (!custom.empty()) {
         name += "_" + custom;
     }
-    return name + ".osi";
+    return name + std::string(TraceFileExtension(parts.format));
 }
 
 std::string FormatTraceTimestamp(const std::chrono::system_clock::time_point time) {

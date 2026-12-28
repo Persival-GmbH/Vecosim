@@ -10,7 +10,7 @@
 #include <string>
 #include <utility>
 
-#include "engine/mcap_decompression.h"
+#include "compression/mcap_decompression.h"
 #include "osi/mcap_file.h"
 #include "osi/trace_file_name.h"
 #include "osi/trace_reader.h"
@@ -62,7 +62,7 @@ class BinaryTraceSource final : public TraceSource {
 
 class McapTraceSource final : public TraceSource {
    public:
-    McapTraceSource(const std::filesystem::path& path, const std::string& channel) : file_(path, DecompressMcapChunk), path_(path) {
+    McapTraceSource(const std::filesystem::path& path, const std::string& channel) : file_(path, compression::DecompressMcapChunk), path_(path) {
         try {
             channel_ = osi::SelectOsiChannel(file_.OsiChannels(), channel);
         } catch (const osi::TraceError& error) {

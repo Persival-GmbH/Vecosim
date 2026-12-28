@@ -111,6 +111,10 @@ class MainWindow : public QMainWindow {
     /// Asks for the file to save a system to; returns an empty text if cancelled. Replaced in tests.
     using FileChooser = std::function<QString(const QString& caption, const QString& suggested)>;
 
+    /// Asks which item of a list to use (e.g. the channel of an MCAP trace), starting with the item at index `current`;
+    /// returns the chosen item, or an empty text if cancelled. Replaced in tests.
+    using ItemChooser = std::function<QString(const QString& title, const QString& label, const QStringList& items, int current)>;
+
     /// The answer to "Replace the existing copy of the example?".
     enum class ExampleCopyChoice : std::uint8_t {
         kReplace,  ///< Copy the example again, overwriting the copy's files.
@@ -131,8 +135,10 @@ class MainWindow : public QMainWindow {
     explicit MainWindow(std::shared_ptr<report::Reporter> reporter, QSettings* settings = nullptr, QWidget* parent = nullptr);
 
     /**
-     * @brief Opens an OSI trace. The message type is taken from the file name; if the name does not follow
-     * the OSI naming convention, the user is asked. While a system runs, the user is asked first.
+     * @brief Opens an OSI trace. For a binary trace (.osi), the message type is taken from the file name; if the name
+     * does not follow the OSI naming convention, the user is asked. For a multi channel trace (.mcap), the type comes
+     * from the channel; if the file has several GroundTruth, SensorView or SensorData channels, the user is asked which
+     * one to show (ItemChooser). While a system runs, the user is asked first.
      * @param path Path of the trace file.
      */
     void OpenTrace(const QString& path);
@@ -140,9 +146,10 @@ class MainWindow : public QMainWindow {
     /**
      * @brief Opens an OSI trace with a known message type.
      * @param path Path of the trace file.
-     * @param type Message type of the trace.
+     * @param type Message type of the trace (of the channel, for .mcap).
+     * @param channel Topic of the channel of an .mcap file; empty: its only OSI channel. Unused for .osi.
      */
-    void OpenTrace(const QString& path, osi::OsiMessageType type);
+    void OpenTrace(const QString& path, osi::OsiMessageType type, const QString& channel = QString());
 
     /**
      * @brief Closes the trace and connects to a TCP sender; replaces a running connection.
@@ -231,6 +238,12 @@ class MainWindow : public QMainWindow {
      * @param chooser The new function.
      */
     void SetSaveFileChooser(FileChooser chooser);
+
+    /**
+     * @brief Replaces the function that asks to choose an item of a list; a QInputDialog by default.
+     * @param chooser The new function.
+     */
+    void SetItemChooser(ItemChooser chooser);
 
     /// @return The systems listed under File > Open Recent, most recent first.
     [[nodiscard]] const QStringList& RecentSystems() const { return recent_systems_; }
@@ -373,6 +386,7 @@ class MainWindow : public QMainWindow {
     [[nodiscard]] visualization::SceneVisibility CurrentVisibility() const;
     void ApplyVisibility();
     std::optional<osi::OsiMessageType> AskMessageType(const QString& file_name);
+    void OpenMcapTrace(const QString& path);
 
     std::shared_ptr<report::Reporter> reporter_;
     QSettings* settings_;
@@ -413,6 +427,7 @@ class MainWindow : public QMainWindow {
     Confirmer confirmer_;
     SavePrompter save_prompter_;
     FileChooser save_file_chooser_;
+    ItemChooser item_chooser_;
     QStringList recent_systems_;            ///< File > Open Recent.
     QMenu* recent_systems_menu_ = nullptr;  ///< File > Open Recent.
     QString title_subject_;                 ///< What the window title names: a system, trace or connection; empty for none.

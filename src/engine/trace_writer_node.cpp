@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "cosim/cosim_error.h"
+#include "osi/mcap_trace_writer.h"
 #include "osi/trace_reader.h"
 #include "ssp/ssd_document.h"
 
@@ -22,7 +23,7 @@ std::vector<cosim::PortDescriptor> TraceWriterNode::Inputs() const {
 
 void TraceWriterNode::Initialize(const cosim::InitContext& /*context*/) {
     try {
-        writer_ = std::make_unique<osi::TraceWriter>(settings_.folder, settings_.file_name);
+        writer_ = osi::CreateTraceFileWriter(settings_.folder, settings_.file_name, settings_.topic);
         trace_path_ = writer_->Path();
     } catch (const std::exception& error) {
         Fail(std::string("The trace file cannot be created: ") + error.what(), "Choose an output folder you can write to.");

@@ -9,6 +9,15 @@
     <sub-class-of type="application/octet-stream"/>
     <glob pattern="*.osi"/>
   </mime-type>
+  <!-- MCAP files, the format of OSI multi channel traces; recognized by name and by their magic bytes. -->
+  <mime-type type="application/x-mcap">
+    <comment>MCAP file (OSI multi channel trace)</comment>
+    <sub-class-of type="application/octet-stream"/>
+    <glob pattern="*.mcap"/>
+    <magic priority="50">
+      <match type="string" offset="0" value="\x89MCAP0\r\n"/>
+    </magic>
+  </mime-type>
   <!-- SSP system structure descriptions: XML files recognized by their extension. The root element
        ssd:SystemStructureDescription identifies them under another name for the tools that read root elements
        (GLib and Qt, and so GNOME's and KDE's file managers, go by the extension only). -->

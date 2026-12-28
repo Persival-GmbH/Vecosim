@@ -123,7 +123,8 @@ It writes into its output folder; a headless run with `--output-dir` writes all 
 * The file name follows the OSI trace file naming convention and starts with the start time of the run, so the traces of earlier runs are kept; see xref:trace-file-names.adoc[].
 * The number of frames is filled into the name when the trace is closed cleanly.
 * A trace that was not closed cleanly, for example because the engine crashed, keeps `incomplete` instead of the number of frames in its name. It stays readable up to its last complete frame.
-* Two trace writers that record the same message type under the same name are an error, since they would write the same file.
+* Two trace writers that record the same message type in the same format under the same name are an error, since they would write the same file.
+* The format is a binary trace (`.osi`) by default. A trace writer with the format `mcap` writes an OSI multi channel trace (`.mcap`) instead, uncompressed, with one channel named after the producing node and its output. An `.mcap` trace that was not closed cleanly stays readable up to its last complete message as well.
 
 After a run, menu:File[Traces of the Last Run] lists the traces it wrote, and *Open Trace* in the status bar opens one of them.
 

@@ -35,6 +35,7 @@ readonly REQUIRED=(
 # MIME types that the desktop file offers Vecosim for and that the MIME package defines.
 readonly MIME_TYPES=(
     application/x-osi-trace
+    application/x-mcap
     application/x-ssp-ssd
 )
 # Test fixtures that must never be shipped.

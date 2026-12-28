@@ -432,6 +432,16 @@ TEST_F(SystemRunnerTest, ATraceWriterNeedsAnOutputFolder) {
     EXPECT_TRUE(Reported(report::Severity::kError, "writer", "no output folder"));
 }
 
+TEST_F(SystemRunnerTest, ATraceWriterWithAnUnknownFormatIsReported) {
+    auto system = SourceAndSensor("1/10", "1/10", Output(), "0.3");
+    system.nodes[2].parameters.push_back(cosim::ParameterValue {std::string(ssp::kTraceWriterFormat), "txth", false});
+    SystemRunner runner(std::move(system), Options(), collecting_.reporter);
+
+    EXPECT_THROW(runner.Load(), cosim::ConfigurationError);
+
+    EXPECT_TRUE(Reported(report::Severity::kError, "writer", "unknown format \"txth\""));
+}
+
 TEST_F(SystemRunnerTest, AnInvalidPlanIsReportedByLoad) {
     // A SensorView output cannot feed a TrafficUpdate input (message types differ).
     const auto system =

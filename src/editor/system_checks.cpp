@@ -230,6 +230,11 @@ class SystemChecker {
             Add(report::Severity::kError, writer.name, {}, std::string(ssp::kTraceWriterOutputFolder), std::nullopt,
                 "The trace writer " + Quoted(writer.name) + " has no output folder.", "Select the trace writer and choose its output folder in the properties panel.");
         }
+        if (!TraceWriterFormat(writer)) {
+            Add(report::Severity::kError, writer.name, {}, std::string(ssp::kTraceWriterFormat), std::nullopt,
+                "The trace writer " + Quoted(writer.name) + " has an unknown file format.",
+                "Select the trace writer and choose its format (.osi or .mcap) in the properties panel.");
+        }
     }
 
     void CheckTracePlayer(const ssp::SsdComponent& player) {

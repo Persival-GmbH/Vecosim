@@ -28,14 +28,32 @@ std::array<char, kTraceFrameLengthSize> EncodeTraceFrameLength(const std::uint32
     return bytes;
 }
 
-TraceWriter::TraceWriter(const std::filesystem::path& folder, TraceFileNameParts parts) : parts_(std::move(parts)) {
-    parts_.frames.reset();
+std::filesystem::path IncompleteTracePath(const std::filesystem::path& folder, const TraceFileNameParts& parts) {
     std::error_code error;
     std::filesystem::create_directories(folder, error);
     if (error) {
         throw TraceError("Cannot create the folder " + folder.u8string() + ": " + report::ErrorText(error));
     }
-    path_ = folder / std::filesystem::u8path(FormatTraceFileName(parts_));
+    TraceFileNameParts incomplete = parts;
+    incomplete.frames.reset();
+    return folder / std::filesystem::u8path(FormatTraceFileName(incomplete));
+}
+
+std::filesystem::path RenameClosedTrace(const std::filesystem::path& path, TraceFileNameParts parts, const std::size_t frames) {
+    parts.frames = frames;
+    const std::filesystem::path final_path = path.parent_path() / std::filesystem::u8path(FormatTraceFileName(parts));
+    std::error_code error;
+    std::filesystem::rename(path, final_path, error);
+    if (error) {
+        throw TraceError("Cannot rename the trace file " + path.u8string() + " to " + final_path.filename().u8string() + ": " + report::ErrorText(error));
+    }
+    return final_path;
+}
+
+TraceWriter::TraceWriter(const std::filesystem::path& folder, TraceFileNameParts parts) : parts_(std::move(parts)) {
+    parts_.frames.reset();
+    parts_.format = TraceFileFormat::kBinary;
+    path_ = IncompleteTracePath(folder, parts_);
     // Binary mode is required on Windows, where text mode would corrupt the protobuf data.
     file_.open(path_, std::ios::out | std::ios::binary | std::ios::trunc);
     if (!file_.is_open()) {
@@ -93,15 +111,7 @@ std::filesystem::path TraceWriter::Close() {
     if (!written || file_.fail()) {
         throw TraceError("Cannot write to the trace file " + path_.u8string() + "; it keeps its incomplete name.");
     }
-    TraceFileNameParts final_parts = parts_;
-    final_parts.frames = frames_;
-    const std::filesystem::path final_path = path_.parent_path() / std::filesystem::u8path(FormatTraceFileName(final_parts));
-    std::error_code error;
-    std::filesystem::rename(path_, final_path, error);
-    if (error) {
-        throw TraceError("Cannot rename the trace file " + path_.u8string() + " to " + final_path.filename().u8string() + ": " + report::ErrorText(error));
-    }
-    path_ = final_path;
+    path_ = RenameClosedTrace(path_, parts_, frames_);
     return path_;
 }
 
