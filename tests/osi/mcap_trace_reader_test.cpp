@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -156,6 +157,26 @@ TEST_F(McapTraceReaderTest, OpenTraceFrameReaderChoosesTheReaderByExtension) {
     const std::unique_ptr<TraceFrameReader> binary_reader = OpenTraceFrameReader(binary, OsiMessageType::kSensorView, "ignored", {});
     EXPECT_EQ(binary_reader->FrameCount(), 1U);
     EXPECT_EQ(binary_reader->MessageType(), OsiMessageType::kSensorView);
+}
+
+TEST_F(McapTraceReaderTest, OpenTraceFrameReaderRecognizesAMultiChannelTraceWithoutExtension) {
+    const std::filesystem::path mcap = Write(TwoChannels(), "recording");
+    const std::unique_ptr<TraceFrameReader> reader = OpenTraceFrameReader(mcap, OsiMessageType::kSensorData, "Truth", ReverseDecompressor());
+    EXPECT_EQ(reader->MessageType(), OsiMessageType::kGroundTruth);
+    EXPECT_EQ(reader->FrameCount(), 2U);
+}
+
+TEST_F(McapTraceReaderTest, IsMcapFileLooksAtTheExtensionOrTheFirstBytes) {
+    EXPECT_TRUE(IsMcapFile(Write(TwoChannels(), "recording")));
+    EXPECT_TRUE(IsMcapFile("missing.mcap"));  // the extension is enough
+    EXPECT_FALSE(IsMcapFile("missing"));
+    const test::TempDirectory directory;
+    const std::filesystem::path short_file = directory.Path() / "short";
+    std::ofstream(short_file, std::ios::binary) << "\x89MCAP";
+    EXPECT_FALSE(IsMcapFile(short_file));
+    const std::filesystem::path binary = directory.Path() / "binary";
+    std::ofstream(binary, std::ios::binary) << SensorView(1, 1);
+    EXPECT_FALSE(IsMcapFile(binary));
 }
 
 TEST(IsMcapPathTest, ComparesTheExtensionInAnyCase) {

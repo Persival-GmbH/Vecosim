@@ -16,6 +16,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDragEnterEvent>
+#include <QFile>
 #include <QLabel>
 #include <QLayout>
 #include <QMenuBar>
@@ -821,6 +822,26 @@ class MainWindowTest : public QObject {
 
         QVERIFY(opened.wait(kWaitMilliseconds));
         QCOMPARE(questions, 0);
+        QCOMPARE(opened.at(0).at(1).toInt(), 5);
+    }
+
+    // The file manager recognizes an MCAP file by its first bytes and offers it to Vecosim without the extension.
+    static void AnMcapTraceWithoutExtensionOpensAsMultiChannelTrace() {
+        const QTemporaryDir directory;
+        const QString path = directory.filePath(QStringLiteral("recording"));
+        QVERIFY(QFile::copy(QStringLiteral(VECOSIM_SOURCE_DIR "/tests/data/mcap/sv_lz4.mcap"), path));
+        MainWindow window(std::make_shared<report::Reporter>());
+        int questions = 0;
+        window.SetItemChooser([&questions](const QString&, const QString&, const QStringList&, int) {
+            ++questions;
+            return QString();
+        });
+        QSignalSpy opened(window.GetTraceSession(), &TraceSession::TraceOpened);
+
+        window.OpenTrace(path);
+
+        QVERIFY(opened.wait(kWaitMilliseconds));
+        QCOMPARE(questions, 0);  // no question for the message type
         QCOMPARE(opened.at(0).at(1).toInt(), 5);
     }
 

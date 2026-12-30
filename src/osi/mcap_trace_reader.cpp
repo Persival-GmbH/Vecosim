@@ -66,9 +66,11 @@ bool IsMcapPath(const std::filesystem::path& path) {
     return extension == ".mcap";
 }
 
+bool IsMcapFile(const std::filesystem::path& path) { return IsMcapPath(path) || StartsWithMcapMagic(path); }
+
 std::unique_ptr<TraceFrameReader> OpenTraceFrameReader(const std::filesystem::path& path, const OsiMessageType type, const std::string& channel, McapDecompressor decompressor,
                                                        const IndexingCancelled& cancelled) {
-    if (IsMcapPath(path)) {
+    if (IsMcapFile(path)) {
         return std::make_unique<McapTraceReader>(path, channel, std::move(decompressor), cancelled);
     }
     return std::make_unique<TraceReader>(path, type);

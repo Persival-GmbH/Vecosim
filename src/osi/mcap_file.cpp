@@ -131,6 +131,15 @@ std::string ChannelList(const std::vector<McapOsiChannel>& channels) {
 
 }  // namespace
 
+bool StartsWithMcapMagic(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    std::array<char, kMagicSize> start {};
+    if (!file.read(start.data(), static_cast<std::streamsize>(start.size()))) {
+        return false;
+    }
+    return std::equal(start.begin(), start.end(), kMagic.begin(), [](const char read, const unsigned char expected) { return static_cast<unsigned char>(read) == expected; });
+}
+
 McapFile::McapFile(const std::filesystem::path& path, McapDecompressor decompressor) : path_(path), decompressor_(std::move(decompressor)) {
     std::error_code error;
     const std::uint64_t file_size = std::filesystem::file_size(path, error);

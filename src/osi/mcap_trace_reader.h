@@ -74,7 +74,7 @@ class McapTraceReader final : public TraceFrameReader {
 
 /**
  * @brief Opens one OSI stream of a trace file for random access.
- * @param path A binary trace (`.osi`) or a multi channel trace (`.mcap`); the extension decides, in any case.
+ * @param path A binary trace (`.osi`) or a multi channel trace (`.mcap`); IsMcapFile() decides, by the extension or the first bytes.
  * @param type Message type of a binary trace; ignored for `.mcap`, whose channel names its type.
  * @param channel The topic of the channel of an `.mcap` file (empty: its only OSI channel); ignored for `.osi`.
  * @param decompressor Decompresses compressed chunks of an `.mcap` file.
@@ -90,6 +90,13 @@ std::unique_ptr<TraceFrameReader> OpenTraceFrameReader(const std::filesystem::pa
  * @return True if the path has the extension of a multi channel trace file, `.mcap`, in any case.
  */
 bool IsMcapPath(const std::filesystem::path& path);
+
+/**
+ * @param path A file path.
+ * @return True if the file is a multi channel trace: it has the extension `.mcap`, or it begins with the MCAP magic
+ *         bytes, so that a file without extension, which the file manager recognizes by its content, opens as well.
+ */
+bool IsMcapFile(const std::filesystem::path& path);
 
 }  // namespace vecosim::osi
 

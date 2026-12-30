@@ -284,7 +284,7 @@ void MainWindow::OpenTrace(const QString& path) {
     if (!ConfirmClosingLiveRun(tr("Do you want to stop the running simulation and open the trace?"))) {
         return;
     }
-    if (osi::IsMcapPath(std::filesystem::u8path(path.toStdString()))) {
+    if (osi::IsMcapFile(std::filesystem::u8path(path.toStdString()))) {
         OpenMcapTrace(path);
         return;
     }

@@ -71,6 +71,12 @@ struct McapMessageLocation {
     std::optional<std::uint64_t> offset_in_chunk;  ///< Offset of the message record in the uncompressed records of its chunk; no value outside chunks.
 };
 
+/**
+ * @param path A file path.
+ * @return True if the file begins with the MCAP magic bytes; false if it does not or cannot be read.
+ */
+bool StartsWithMcapMagic(const std::filesystem::path& path);
+
 /// Metadata key of an OSI channel that holds the OSI version of its messages.
 inline constexpr std::string_view kMcapOsiVersionKey = "net.asam.osi.trace.channel.osi_version";
 

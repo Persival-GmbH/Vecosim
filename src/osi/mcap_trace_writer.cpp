@@ -131,7 +131,8 @@ const google::protobuf::Descriptor* MessageDescriptor(const OsiMessageType type)
 
 // Adds a file after the files it imports, each file once.
 void AddFile(const google::protobuf::FileDescriptor* file, std::set<std::string>& added, google::protobuf::FileDescriptorSet& set) {
-    if (!added.insert(file->name()).second) {
+    // Newer protobuf versions return a string view, older ones a string.
+    if (!added.insert(std::string(file->name())).second) {
         return;
     }
     for (int index = 0; index < file->dependency_count(); ++index) {
