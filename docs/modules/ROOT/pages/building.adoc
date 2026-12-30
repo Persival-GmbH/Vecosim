@@ -102,8 +102,12 @@ With Node.js 20, build it from the repository root:
 
 [source,bash]
 ----
+git fetch --tags
+git lfs pull --include "docs/**"
 npx antora@3 docs/antora-playbook.yml
 ----
 
 The site is written to `docs/build/site`.
-The workflow `.github/workflows/docs.yml` builds it for pull requests that change the documentation, and builds and publishes it to GitHub Pages for every release tag.
+It has one version per release, built from the release tags, and the version `dev` from your working tree.
+The workflow `.github/workflows/docs.yml` builds it for pull requests that change the documentation, and builds and publishes it to GitHub Pages for every release tag and every change of the documentation on `main`, which is published as `dev`.
+How the versions and their URLs work is described in `docs/developer/documentation-versions.md`.

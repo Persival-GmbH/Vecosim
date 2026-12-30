@@ -1,25 +1,45 @@
 # SPDX-FileCopyrightText: 2026 Persival GmbH
 # SPDX-License-Identifier: MPL-2.0
 
-# Builds the Vecosim documentation website from this repository's working tree, from the repository root:
+# Builds the Vecosim documentation website with all its versions, from the repository root:
 #   npx antora@3 docs/antora-playbook.yml
 # The site is written to docs/build/site (git-ignored). .github/workflows/docs.yml builds and publishes it.
+#
+# Versions (see docs/developer/documentation-versions.md):
+# - every release tag vX.Y.Z is version X.Y (the highest patch release of each minor version), read from the tag;
+# - the checked-out working tree is version "dev", the unreleased documentation (built from main for the website);
+# - the latest release is the default, and its pages are also reachable under the version segment "latest", which the
+#   extension adds as redirects (Antora's own latest_version_segment needs server-side redirects, which GitHub Pages lacks).
+# extensions/release-versions.js derives the versions from the tag names, so docs/antora.yml has no version.
 site:
   title: Vecosim
   url: https://persival-gmbh.github.io/Vecosim
   start_page: vecosim::index.adoc
+antora:
+  extensions:
+    - ./extensions/release-versions.js
 content:
   sources:
+    # The working tree, including uncommitted changes: the unreleased documentation.
     - url: ./..
       start_path: docs
       branches: HEAD
+      version: dev
       # The pages are edited on GitHub, also when the site is built from a local checkout.
       edit_url: 'https://github.com/Persival-GmbH/Vecosim/edit/main/{path}'
+    # The release tags, read from the Git objects (fetch them first: git fetch --tags). The version from the tag name
+    # is set by the extension; `version: true` only keeps the tags apart until then.
+    - url: ./..
+      start_path: docs
+      branches: ~
+      tags: 'v+({0..9}).+({0..9}).+({0..9})'
+      version: true
+      edit_url: false
 ui:
   bundle:
     url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
     snapshot: true
-  # Vecosim's own header instead of the default UI's placeholder navigation.
+  # Vecosim's own header instead of the default UI's placeholder navigation, and the notes on the version shown.
   supplemental_files: ./supplemental-ui
 output:
   dir: ./build/site
