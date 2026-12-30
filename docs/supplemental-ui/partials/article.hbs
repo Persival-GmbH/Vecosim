@@ -1,0 +1,30 @@
+{{!-- SPDX-FileCopyrightText: 2026 Persival GmbH --}}
+{{!-- SPDX-License-Identifier: MPL-2.0 --}}
+{{!-- The default UI's article, with a note above the title when the page is not from the latest release: the --}}
+{{!-- unreleased dev version describes features no release has yet, and older releases lack newer features. --}}
+<article class="doc">
+{{#if page.componentVersion.prerelease}}
+<div class="admonitionblock caution version-note">
+<table><tr><td class="icon"><i class="fa icon-caution" title="Caution"></i></td><td class="content">
+This is the documentation of the unreleased development version of {{page.component.title}}. It may describe features
+that no release has yet.
+{{#unless page.component.latest.prerelease}}
+See the documentation of the
+{{#if page.latest}}<a href="{{{relativize page.latest.url}}}">{{else}}<a href="{{{relativize page.component.latest.url}}}">{{/if}}latest release, {{page.component.latest.displayVersion}}</a>.
+{{/unless}}
+</td></tr></table>
+</div>
+{{else if (ne page.version page.component.latest.version)}}
+<div class="admonitionblock note version-note">
+<table><tr><td class="icon"><i class="fa icon-note" title="Note"></i></td><td class="content">
+This is the documentation of {{page.component.title}} {{page.componentVersion.displayVersion}}. The latest release is
+{{#if page.latest}}<a href="{{{relativize page.latest.url}}}">{{else}}<a href="{{{relativize page.component.latest.url}}}">{{/if}}{{page.component.latest.displayVersion}}</a>.
+</td></tr></table>
+</div>
+{{/if}}
+{{#with page.title}}
+<h1 class="page">{{{this}}}</h1>
+{{/with}}
+{{{page.contents}}}
+{{> pagination}}
+</article>

@@ -9,7 +9,8 @@
 
 Open-source co-simulation and visualization tool for perception sensor models based on
 [ASAM OSI](https://opensimulationinterface.github.io/). Licensed under the [Mozilla Public License 2.0](LICENSE).
-The user documentation is at <https://persival-gmbh.github.io/Vecosim/>.
+The user documentation is at <https://persival-gmbh.github.io/Vecosim/> (the latest release; the version menu switches
+to older releases and to the unreleased `dev` version of `main`).
 
 https://github.com/user-attachments/assets/4a4a73d6-72ce-4b36-afee-f85da6a779cb
 
@@ -442,7 +443,9 @@ CI builds and tests both packages in `.github/workflows/package.yml` when a vers
 (Actions > Packages > Run workflow; GitHub offers this only once the workflow is on the default branch, `main`) and
 for pull requests that change the packaging. For a release, set the version in `CMakeLists.txt`, merge it, and push a matching tag, e.g.
 `git tag v1.0.0 && git push origin v1.0.0`. The tag must match the project version, otherwise the workflow stops. CI
-then creates a draft GitHub release with both packages and the release notes, which you review and publish.
+then creates a draft GitHub release with both packages and the release notes, which you review and publish, and
+`.github/workflows/docs.yml` publishes the documentation of the tag `vX.Y.Z` as version `X.Y`
+(see [documentation versions](docs/developer/documentation-versions.md)).
 
 ## Contributing
 
