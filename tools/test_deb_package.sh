@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 # Packaging test: installs the Debian package into a clean Ubuntu system and runs a smoke test: the version,
-# the installed files (the bundled FMUs with the lidar's license, and the example systems), vecosim-cli
+# the installed files (the bundled FMUs with the lidar's license, and the example systems), the desktop integration
+# (.osi and .ssd files are offered to Vecosim), vecosim-cli
 # on the PATH without a display, a headless run of a copy of the example system two_vehicles, and the example trace rendered off-screen under Xvfb with Mesa llvmpipe. The screenshot must not be blank,
 # with the same criterion as the render smoke test (tests/smoke/image_check.cpp).
 #
@@ -25,8 +26,11 @@ export LANG=C.UTF-8
 rm -f /etc/dpkg/dpkg.cfg.d/excludes
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends "${DEB}" >/dev/null
-# Test tools only: a virtual X server, Mesa's software OpenGL and an image library for the check.
-apt-get install -y -qq --no-install-recommends xvfb xauth libgl1-mesa-dri python3-pil >/dev/null
+# Test tools only: a virtual X server, Mesa's software OpenGL and an image library for the check; the MIME and
+# desktop databases (recommended by the package, as on desktop systems, where they are always present) and GIO's
+# command line tool for the desktop integration.
+apt-get install -y -qq --no-install-recommends xvfb xauth libgl1-mesa-dri python3-pil \
+    shared-mime-info desktop-file-utils libglib2.0-bin >/dev/null
 
 echo "Installed files:"
 test -x /usr/bin/vecosim
@@ -51,6 +55,29 @@ test -f "${DATA}/examples/xosc/two_vehicles.xosc"
 test -f "${DATA}/examples/xosc/Catalogs/Vehicles/VehicleCatalog.xosc"
 test -f "${DATA}/examples/xodr/environment_example.xodr"
 test ! -e "${DATA}/examples/systems/dummy_sensor"
+echo "  ok"
+
+# Desktop integration: file managers recognize OSI traces and SSD systems by their extension and offer Vecosim under
+# "Open with" (the desktop and MIME databases are updated by the triggers of their packages).
+echo "Desktop integration:"
+expect_content_type() {
+    local file="$1" expected="$2" actual
+    actual="$(gio info -a standard::content-type "${file}" | sed -n 's/^ *standard::content-type: //p')"
+    if [[ "${actual}" != "${expected}" ]]; then
+        echo "${file} has the content type ${actual}, expected ${expected}" >&2
+        exit 1
+    fi
+    # Captured first: grep -q stops reading at the first match, and gio would fail with SIGPIPE under pipefail.
+    local handlers
+    handlers="$(gio mime "${expected}")"
+    if ! grep -qF "de.persival.Vecosim.desktop" <<<"${handlers}"; then
+        echo "Vecosim is not offered for ${expected}:" >&2
+        echo "${handlers}" >&2
+        exit 1
+    fi
+}
+expect_content_type "${TRACE}" application/x-osi-trace
+expect_content_type "${EXAMPLE}" application/x-ssp-ssd
 echo "  ok"
 
 # Only LGPL Qt modules may be shipped; nothing but Qt and ICU is bundled.

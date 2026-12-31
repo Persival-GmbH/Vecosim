@@ -410,9 +410,10 @@ docker run --rm -v "$PWD:/work" ubuntu:24.04 /work/tools/test_deb_package.sh /wo
 ### Windows installer
 
 Besides the requirements of [Building on Windows](#building-on-windows), you need [NSIS](https://nsis.sourceforge.io)
-3 with its **large strings build**: a standard NSIS build holds at most 1024 characters per string, and its installer
-cannot add `vecosim-cli` to a longer `PATH` ("PATH too long installer unable to modify PATH!"), which is common.
-Configuring the package checks this and stops otherwise. Install NSIS (e.g. `winget install NSIS.NSIS`), then unpack
+3.06 or later with its **large strings build**: a standard NSIS build holds at most 1024 characters per string, and its
+installer cannot add `vecosim-cli` to a longer `PATH` ("PATH too long installer unable to modify PATH!"), which is
+common. Before 3.06, the uninstaller could remove another application's default for `.osi` or `.ssd` files.
+Configuring the package checks both and stops otherwise. Install NSIS (e.g. `winget install NSIS.NSIS`), then unpack
 the matching `nsis-<version>-strlen_8192.zip` from
 [SourceForge](https://sourceforge.net/projects/nsis/files/NSIS%203/) over the installation folder (administrator
 rights). Without administrator rights, unpack the portable `nsis-<version>.zip` and the large strings files over it into

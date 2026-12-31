@@ -44,7 +44,9 @@ To remove Vecosim again, run `sudo apt remove vecosim`.
 |===
 
 Vecosim appears in the application menu of your desktop.
-It is also offered under *Open with* for OSI trace files (`.osi`); an existing default application for `.osi` files is kept.
+It is registered for OSI trace files (`.osi`) and system files (`.ssd`, SSP system structure descriptions), so a double-click on such a file opens it in Vecosim.
+If you had chosen another default application for one of these file types, it is kept, and Vecosim is offered under *Open with*.
+System files are XML files: to open them in a text editor instead, right-click the file in the file manager, choose *Open With...*, select the editor and turn on *Always use for this file type* (GNOME Files).
 
 === Wayland and XWayland
 
@@ -67,7 +69,10 @@ The installer is not signed, so Windows SmartScreen may show "Windows protected 
 . Follow the installer. It offers to add `vecosim-cli` to your `PATH` (on by default, for the current user) and to create a desktop shortcut.
 
 Vecosim is installed into `C:\Program Files\Vecosim` with an entry in the Start menu.
-It is offered under *Open with* for OSI trace files (`.osi`); an existing default application for `.osi` files is kept.
+It is offered under *Open with* for OSI trace files (`.osi`) and system files (`.ssd`, SSP system structure descriptions).
+An existing default application for these files is kept.
+To open such files with a double-click, make Vecosim their default application: right-click the file, choose *Open with* > *Choose another app*, select Vecosim, then *Always* (Windows 11) or turn on *Always use this app to open .ssd files* and choose *OK* (Windows 10).
+The uninstaller removes these entries again.
 To remove Vecosim again, uninstall it in the Windows settings under *Apps*.
 
 === What the installer installs

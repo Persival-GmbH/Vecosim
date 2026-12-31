@@ -10,4 +10,4 @@ Icon=de.persival.Vecosim
 Terminal=false
 Categories=Science;Engineering;
 Keywords=OSI;sensor;simulation;trace;lidar;radar;
-MimeType=application/x-osi-trace;
+MimeType=application/x-osi-trace;application/x-ssp-ssd;
