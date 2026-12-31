@@ -38,7 +38,7 @@ The menu:File[] menu handles systems:
 |Saves the system under a new name.
 |===
 
-You can also drop a system file onto the window or give it on the command line (`vecosim system.ssd`).
+You can also drop a system file onto the window, give it on the command line (`vecosim system.ssd`) or open it from the file manager (see xref:installation.adoc[]).
 Opening a system does not run it.
 
 The window title shows the system's file and `*` while it has unsaved changes.

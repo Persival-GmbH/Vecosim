@@ -1,12 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-FileCopyrightText: 2026 Persival GmbH -->
 <!-- SPDX-License-Identifier: MPL-2.0 -->
-<!-- Binary OSI trace files. Only the type is registered; which application opens it by default stays the
-     user's choice (no mimeapps.list entry). -->
+<!-- The file types Vecosim opens. Only the types are registered, with no mimeapps.list entry: as the only application
+     for these types, Vecosim opens them on a double-click, but a default the user has chosen for a type is kept. -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-osi-trace">
     <comment>OSI trace</comment>
     <sub-class-of type="application/octet-stream"/>
     <glob pattern="*.osi"/>
+  </mime-type>
+  <!-- SSP system structure descriptions: XML files recognized by their extension. The root element
+       ssd:SystemStructureDescription identifies them under another name for the tools that read root elements
+       (GLib and Qt, and so GNOME's and KDE's file managers, go by the extension only). -->
+  <mime-type type="application/x-ssp-ssd">
+    <comment>SSP system structure description</comment>
+    <sub-class-of type="application/xml"/>
+    <generic-icon name="text-xml"/>
+    <glob pattern="*.ssd"/>
+    <root-XML namespaceURI="http://ssp-standard.org/SSP1/SystemStructureDescription" localName="SystemStructureDescription"/>
   </mime-type>
 </mime-info>
