@@ -14,6 +14,8 @@ add_library(vecosim_core STATIC
     data/data_model.cpp
     osi/host_vehicle.cpp
     osi/mcap_file.cpp
+    osi/mcap_trace_reader.cpp
+    osi/mcap_trace_writer.cpp
     osi/message_arena_pool.cpp
     osi/message_header.cpp
     osi/osi_normalization.cpp
@@ -67,6 +69,7 @@ target_link_libraries(vecosim_core PUBLIC
 )
 add_subdirectory(assets)
 add_subdirectory(cli)
+add_subdirectory(compression)
 add_subdirectory(cosim)
 add_subdirectory(editor)
 add_subdirectory(engine)
@@ -126,10 +129,12 @@ add_library(vecosim_gui STATIC
 )
 # The GUI runs systems in the engine process: it links the engine link, never the engine itself. It reads
 # SSDs and FMU interfaces for the orchestration editor (vecosim_editor, vecosim_ssp, vecosim_fmu_description), which
-# never load FMU code; checked at configure time in tests/editor.
+# never load FMU code; checked at configure time in tests/editor. It opens .mcap traces with the MCAP decompression
+# that uses the zstd copy inside KTX-Software (src/compression).
 target_link_libraries(vecosim_gui PUBLIC
     vecosim_core
     vecosim_editor
+    vecosim_gui_mcap_decompression
     vecosim_link
     vecosim_net
     vecosim_ssp

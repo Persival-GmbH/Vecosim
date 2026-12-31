@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Persival GmbH
 // SPDX-License-Identifier: MPL-2.0
 
-#ifndef VECOSIM_ENGINE_MCAP_DECOMPRESSION_H_
-#define VECOSIM_ENGINE_MCAP_DECOMPRESSION_H_
+#ifndef VECOSIM_COMPRESSION_MCAP_DECOMPRESSION_H_
+#define VECOSIM_COMPRESSION_MCAP_DECOMPRESSION_H_
 
 #include <cstdint>
 #include <string>
 #include <string_view>
 
-namespace vecosim::engine {
+namespace vecosim::compression {
 
 /**
  * @brief Decompresses the records of an MCAP chunk; an osi::McapDecompressor for osi::McapFile.
@@ -23,6 +23,6 @@ namespace vecosim::engine {
  */
 std::string DecompressMcapChunk(const std::string& compression, std::string_view compressed, std::uint64_t uncompressed_size);
 
-}  // namespace vecosim::engine
+}  // namespace vecosim::compression
 
-#endif  // VECOSIM_ENGINE_MCAP_DECOMPRESSION_H_
+#endif  // VECOSIM_COMPRESSION_MCAP_DECOMPRESSION_H_

@@ -11,8 +11,10 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include "editor/built_in_interfaces.h"
 #include "editor/system_checks.h"
 #include "editor_test_support.h"
+#include "osi/trace_file_name.h"
 #include "ssp/ssd_validation.h"
 
 namespace vecosim::editor {
@@ -441,6 +443,23 @@ TEST(SystemEditsTest, SetsTheOutputFolderOfATraceWriterAsAPath) {
     EXPECT_TRUE(parameters[0].is_path);
     EXPECT_TRUE(Component(SetOutputFolder(document, "TraceWriter", ""), "TraceWriter").parameters.empty());
     EXPECT_THROW(SetOutputFolder(document, "lidar", "/data"), EditError);
+}
+
+TEST(SystemEditsTest, SetsTheFormatOfATraceWriter) {
+    ssp::SsdDocument document = AddBuiltIn(test::EsminiLidarView(), cosim::NodeKind::kTraceWriter, CanvasPoint {});
+    EXPECT_EQ(TraceWriterFormat(Component(document, "TraceWriter")), osi::TraceFileFormat::kBinary);
+
+    document = SetTraceFormat(document, "TraceWriter", osi::TraceFileFormat::kMcap);
+    const auto& parameters = Component(document, "TraceWriter").parameters;
+    ASSERT_EQ(parameters.size(), 1U);
+    EXPECT_EQ(parameters[0].name, "format");
+    EXPECT_EQ(parameters[0].value, "mcap");
+    EXPECT_FALSE(parameters[0].is_path);
+    EXPECT_EQ(TraceWriterFormat(Component(document, "TraceWriter")), osi::TraceFileFormat::kMcap);
+
+    // The binary format is the default and is not written.
+    EXPECT_TRUE(Component(SetTraceFormat(document, "TraceWriter", osi::TraceFileFormat::kBinary), "TraceWriter").parameters.empty());
+    EXPECT_THROW(SetTraceFormat(document, "lidar", osi::TraceFileFormat::kMcap), EditError);
 }
 
 TEST(SystemEditsTest, FillsOnlyMissingOutputFolders) {

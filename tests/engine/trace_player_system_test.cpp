@@ -154,6 +154,30 @@ TEST_F(TracePlayerSystemTest, AChannelOfAnMcapTraceIsRecordedUnchanged) {
     EXPECT_EQ(second.host_vehicle_id().value(), 102U);
 }
 
+TEST_F(TracePlayerSystemTest, AnMcapRecordingIsPlayedBackUnchanged) {
+    // Record a binary trace as .mcap, then play the .mcap and record it as .osi again.
+    const std::vector<std::string> views = Views(6);
+    cosim::NodeModel mcap_writer = test::TraceWriterNode("writer", Output() / "mcap");
+    mcap_writer.parameters.push_back(cosim::ParameterValue {std::string(ssp::kTraceWriterFormat), "mcap", false});
+    ASSERT_EQ(Run(System({PlayerNode("player", BinaryTrace(views)), mcap_writer}, {Record("player", "OSMPOut", "writer")}, "100")), cosim::RunResult::kStoppedByComponent);
+    const std::vector<std::filesystem::path> recorded = FilesIn(Output() / "mcap");
+    ASSERT_EQ(recorded.size(), 1U);
+    EXPECT_EQ(recorded[0].extension(), ".mcap");
+    const auto parts = osi::ParseTraceFileName(recorded[0].filename().u8string());
+    ASSERT_TRUE(parts);
+    EXPECT_EQ(parts->frames, 6U);
+    EXPECT_EQ(parts->format, osi::TraceFileFormat::kMcap);
+
+    // The channel is named after the recorded output, and it is the only one: no channel needs to be chosen.
+    const auto replay = System({PlayerNode("player", recorded[0]), test::TraceWriterNode("writer", Output() / "osi")}, {Record("player", "OSMPOut", "writer")}, "100");
+    ASSERT_EQ(Run(replay), cosim::RunResult::kStoppedByComponent);
+    const std::vector<std::filesystem::path> replayed = FilesIn(Output() / "osi");
+    ASSERT_EQ(replayed.size(), 1U);
+    EXPECT_EQ(ReadRawFrames(replayed[0]), views);
+    EXPECT_TRUE(Reported(report::Severity::kInfo, "player", "channel \"player.OSMPOut\""));
+    EXPECT_EQ(collecting_.sink->Count(report::Severity::kError), 0U);
+}
+
 TEST_F(TracePlayerSystemTest, AnFmuReceivesThePlayedMessages) {
     // The test sensor runs at the trace's 10 Hz and wraps each received SensorView into its SensorData.
     const auto system = System({PlayerNode("player", BinaryTrace(Views(5))), FmuNode("sensor", "TestSensor", "1/10"), test::TraceWriterNode("writer", Output())},

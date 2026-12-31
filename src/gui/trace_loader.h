@@ -37,7 +37,8 @@ struct TraceInfo {
 /**
  * @brief Reads a trace file on a worker thread, so the UI stays responsive.
  *
- * Lives in its own QThread. Open() indexes the trace and scans the timestamps of all frames; RequestFrame() can be
+ * Lives in its own QThread. Open() indexes the trace (a binary trace or one channel of a multi channel trace, whose
+ * compressed chunks are decompressed) and scans the timestamps of all frames; RequestFrame() can be
  * called from any thread and loads frames asynchronously. Requests that arrive while a frame is loading are
  * coalesced: only the most recent one is loaded, and its answer (FrameLoaded() or FrameFailed()) also answers all
  * earlier ones. Problems are reported through the reporter.
@@ -65,12 +66,13 @@ class TraceLoader : public QObject {
      *
      * Scanning the timestamps stops early if interruption of the loader thread is requested (e.g. on shutdown).
      *
-     * @param path Path of the trace file.
-     * @param type Message type of the trace.
+     * @param path Path of the trace file: a binary trace (.osi) or a multi channel trace (.mcap).
+     * @param type Message type of a binary trace; for an .mcap file, the type of the channel.
+     * @param channel Topic of the channel of an .mcap file to show; empty: its only OSI channel. Unused for .osi.
      * @param generation Identifies this open request; echoed in all signals, so the receiver can drop results of
      * superseded requests.
      */
-    void Open(const QString& path, vecosim::osi::OsiMessageType type, quint64 generation);
+    void Open(const QString& path, vecosim::osi::OsiMessageType type, const QString& channel, quint64 generation);
 
    signals:
     /**
@@ -112,7 +114,7 @@ class TraceLoader : public QObject {
     void Report(report::Severity severity, const std::string& message, const std::string& hint);
 
     std::shared_ptr<report::Reporter> reporter_;
-    std::unique_ptr<osi::TraceReader> reader_;
+    std::unique_ptr<osi::TraceFrameReader> reader_;
     std::string source_;
     quint64 generation_ = 0;
     std::mutex request_mutex_;  ///< Guards requested_frame_, which is written by any thread.

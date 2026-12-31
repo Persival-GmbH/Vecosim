@@ -52,6 +52,36 @@ TEST(TraceFileNameTest, FormatsUnknownVersionsAndEmptyCustomParts) {
     EXPECT_EQ(FormatTraceFileName(parts), "20261113T101500Z_tu_0_32112_0.osi");
 }
 
+TEST(TraceFileNameTest, FormatsMultiChannelTraceNamesWithTheMcapExtension) {
+    TraceFileNameParts parts {"20261113T101500Z", OsiMessageType::kSensorView, "3.8.0", "3.21.12", 5, "writer", TraceFileFormat::kMcap};
+    EXPECT_EQ(FormatTraceFileName(parts), "20261113T101500Z_sv_380_32112_5_writer.mcap");
+    parts.frames.reset();
+    EXPECT_EQ(FormatTraceFileName(parts), "20261113T101500Z_sv_380_32112_incomplete_writer.mcap");
+    EXPECT_EQ(MessageTypeFromTraceFileName(FormatTraceFileName(parts)), OsiMessageType::kSensorView);
+}
+
+TEST(TraceFileNameTest, ParsingGivesTheFormatOfTheExtension) {
+    const auto binary = ParseTraceFileName("20261113T101500Z_sd_380_32112_42_x.osi");
+    ASSERT_TRUE(binary);
+    EXPECT_EQ(binary->format, TraceFileFormat::kBinary);
+    const auto mcap = ParseTraceFileName("20261113T101500Z_sd_380_32112_42_x.mcap");
+    ASSERT_TRUE(mcap);
+    EXPECT_EQ(mcap->format, TraceFileFormat::kMcap);
+    EXPECT_EQ(mcap->custom, "x");
+    EXPECT_EQ(mcap->frames, 42U);
+}
+
+TEST(TraceFileNameTest, FormatNamesAreThoseOfTheSystemFile) {
+    EXPECT_EQ(ToString(TraceFileFormat::kBinary), "osi");
+    EXPECT_EQ(ToString(TraceFileFormat::kMcap), "mcap");
+    EXPECT_EQ(TraceFileFormatFromName("osi"), TraceFileFormat::kBinary);
+    EXPECT_EQ(TraceFileFormatFromName("mcap"), TraceFileFormat::kMcap);
+    EXPECT_FALSE(TraceFileFormatFromName("MCAP"));
+    EXPECT_FALSE(TraceFileFormatFromName(""));
+    EXPECT_EQ(TraceFileExtension(TraceFileFormat::kBinary), ".osi");
+    EXPECT_EQ(TraceFileExtension(TraceFileFormat::kMcap), ".mcap");
+}
+
 TEST(TraceFileNameTest, ParsesNamesOfTheConvention) {
     const auto parts = ParseTraceFileName("20261113T101500Z_sd_380_32112_42_writer_camera.osi");
     ASSERT_TRUE(parts);
@@ -69,7 +99,7 @@ TEST(TraceFileNameTest, ParsesNamesOfTheConvention) {
 }
 
 TEST(TraceFileNameTest, ParsingRejectsNamesOutsideTheConvention) {
-    EXPECT_FALSE(ParseTraceFileName("20261113T101500Z_sd_380_32112_42_x.mcap"));
+    EXPECT_FALSE(ParseTraceFileName("20261113T101500Z_sd_380_32112_42_x.txth"));
     EXPECT_FALSE(ParseTraceFileName("2026-11-13_sd_380_32112_42_x.osi"));
     EXPECT_FALSE(ParseTraceFileName("20261113T101500Z_xx_380_32112_42_x.osi"));
     EXPECT_FALSE(ParseTraceFileName("20261113T101500Z_sd_3.8_32112_42_x.osi"));

@@ -16,6 +16,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDragEnterEvent>
+#include <QFile>
 #include <QLabel>
 #include <QLayout>
 #include <QMenuBar>
@@ -775,6 +776,90 @@ class MainWindowTest : public QObject {
         QCOMPARE(opened.count(), 0);
     }
 
+    static void AnMcapTraceWithSeveralChannelsAsksWhichOneToShow() {
+        // The fixture has a SensorView and a GroundTruth channel, compressed with zstd.
+        const QString path = QStringLiteral(VECOSIM_SOURCE_DIR "/tests/data/mcap/sv_gt_zstd.mcap");
+        MainWindow window(std::make_shared<report::Reporter>());
+        QStringList offered;
+        window.SetItemChooser([&offered](const QString&, const QString&, const QStringList& items, int) {
+            offered = items;
+            return items.value(1);
+        });
+        const QSignalSpy opened(window.GetTraceSession(), &TraceSession::TraceOpened);
+        QSignalSpy frames(window.GetTraceSession(), &TraceSession::FrameChanged);
+
+        window.OpenTrace(path);
+
+        QCOMPARE(offered, (QStringList {QStringLiteral("Esmini.OSMPSensorViewOut (SensorView)"), QStringLiteral("Esmini.OSMPGroundTruth (GroundTruth)")}));
+        QVERIFY(frames.wait(kWaitMilliseconds));
+        QCOMPARE(opened.count(), 1);
+        QCOMPARE(opened.at(0).at(1).toInt(), 2);  // the GroundTruth channel has two messages
+    }
+
+    static void CancellingTheChannelChoiceOpensNothing() {
+        const QString path = QStringLiteral(VECOSIM_SOURCE_DIR "/tests/data/mcap/sv_gt_zstd.mcap");
+        MainWindow window(std::make_shared<report::Reporter>());
+        window.SetItemChooser([](const QString&, const QString&, const QStringList&, int) { return QString(); });
+        const QSignalSpy opened(window.GetTraceSession(), &TraceSession::TraceOpened);
+
+        window.OpenTrace(path);
+        QTest::qWait(100);
+
+        QCOMPARE(opened.count(), 0);
+    }
+
+    static void AnMcapTraceWithOneChannelOpensWithoutQuestion() {
+        const QString path = QStringLiteral(VECOSIM_SOURCE_DIR "/tests/data/mcap/sv_lz4.mcap");
+        MainWindow window(std::make_shared<report::Reporter>());
+        int questions = 0;
+        window.SetItemChooser([&questions](const QString&, const QString&, const QStringList&, int) {
+            ++questions;
+            return QString();
+        });
+        QSignalSpy opened(window.GetTraceSession(), &TraceSession::TraceOpened);
+
+        window.OpenTrace(path);
+
+        QVERIFY(opened.wait(kWaitMilliseconds));
+        QCOMPARE(questions, 0);
+        QCOMPARE(opened.at(0).at(1).toInt(), 5);
+    }
+
+    // The file manager recognizes an MCAP file by its first bytes and offers it to Vecosim without the extension.
+    static void AnMcapTraceWithoutExtensionOpensAsMultiChannelTrace() {
+        const QTemporaryDir directory;
+        const QString path = directory.filePath(QStringLiteral("recording"));
+        QVERIFY(QFile::copy(QStringLiteral(VECOSIM_SOURCE_DIR "/tests/data/mcap/sv_lz4.mcap"), path));
+        MainWindow window(std::make_shared<report::Reporter>());
+        int questions = 0;
+        window.SetItemChooser([&questions](const QString&, const QString&, const QStringList&, int) {
+            ++questions;
+            return QString();
+        });
+        QSignalSpy opened(window.GetTraceSession(), &TraceSession::TraceOpened);
+
+        window.OpenTrace(path);
+
+        QVERIFY(opened.wait(kWaitMilliseconds));
+        QCOMPARE(questions, 0);  // no question for the message type
+        QCOMPARE(opened.at(0).at(1).toInt(), 5);
+    }
+
+    static void AnUnreadableMcapFileIsReported() {
+        auto sink = std::make_shared<RecordingSink>();
+        auto reporter = std::make_shared<report::Reporter>();
+        reporter->AddSink(sink);
+        MainWindow window(reporter);
+        const QSignalSpy opened(window.GetTraceSession(), &TraceSession::TraceOpened);
+
+        window.OpenTrace(QStringLiteral("missing.mcap"));
+
+        QCOMPARE(sink->Reports().size(), std::size_t {1});
+        QCOMPARE(sink->Reports().at(0).severity, report::Severity::kError);
+        QCOMPARE(sink->Reports().at(0).source, std::string("missing.mcap"));
+        QCOMPARE(opened.count(), 0);
+    }
+
     static void OpeningATraceClosesTheTcpConnection() {
         MainWindow window(std::make_shared<report::Reporter>());
         window.ConnectTcp({});
@@ -912,6 +997,7 @@ class MainWindowTest : public QObject {
         };
 
         QVERIFY(accepts(QStringLiteral("/data/trace_sd.osi")));
+        QVERIFY(accepts(QStringLiteral("/data/drive.MCAP")));
         QVERIFY(accepts(QStringLiteral("/data/system.SSD")));
         QVERIFY(!accepts(QStringLiteral("/data/notes.txt")));
     }

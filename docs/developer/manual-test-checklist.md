@@ -40,6 +40,8 @@ Vecosim version: ________ Tester: ________ Date: ________
 | 1.18 | Click the canvas background, then a node, then a connection | The labels of the properties panel have one width and the fields line up in all three views; the system view has no Status row | [ ] | [ ] |
 | 1.16 | Press Check Configuration in the toolbar with a system that has an unconnected input | A native window titled "Check Configuration" lists the problem with where it is and how to fix it | [ ] | [ ] |
 | 1.19 | Add a Trace Player from the library, choose the trace file with Browse... (the dialog offers `.osi` and `.mcap` files), connect it to a sensor model or the visualizer, and run | The file dialog filters OSI traces; the 3D view shows the played stream; the run ends after the last message with the end type First component | [ ] | [ ] |
+| 1.20 | Set a trace writer's *Format* to *Multi channel trace (.mcap)*, run (F5), then open the `.mcap` from File > Traces of the Last Run, by drag and drop from the file manager, and with `vecosim <file>.mcap` | The trace is named like the `.osi` one with `.mcap`; it opens all three ways without a question; Foxglove Studio or the `mcap` CLI reads it | [ ] | [ ] |
+| 1.21 | Linux, installed package: in the file manager, right-click an `.mcap` file with several OSI channels > Open With Vecosim; also rename a copy without extension and open it | Vecosim starts and asks which channel to show (topic and message type); Cancel opens nothing; the file type is detected as MCAP from its content as well | [ ] | n/a |
 
 ## 2. Keyboard (real keyboard, also a non-US layout such as German)
 

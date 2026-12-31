@@ -10,6 +10,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -42,7 +43,12 @@ struct McapTestFile {
     std::vector<std::vector<McapTestMessage>> chunks;  ///< Each chunk also holds the schema and channel records.
     std::vector<McapTestMessage> loose_messages;       ///< Messages outside chunks.
     bool with_summary = true;                          ///< Without: the footer's summary start is 0.
-    std::string compression;                           ///< Compression named in the chunks, e.g. "zstd".
+    /// The summary repeats the schema and channel records; without, it is empty, which MCAP allows.
+    bool summary_with_definitions = true;
+    /// A chunk holds only the schema and channel records of the channels first used in it, as the MCAP libraries write
+    /// them; otherwise every chunk holds all of them.
+    bool definitions_on_first_use = false;
+    std::string compression;  ///< Compression named in the chunks, e.g. "zstd".
     /// Compresses the records of a chunk for `compression`; unused if `compression` is empty.
     std::function<std::string(std::string_view)> compress;
 };
@@ -110,10 +116,14 @@ inline std::string McapMessageRecord(const McapTestMessage& message) {
 }
 
 /// The schema and channel records of a file; a channel's schema id is its index + 1, 0 without a schema name.
-inline std::string McapDefinitionRecords(const McapTestFile& file) {
+/// With `only`, just the records of the channels in it.
+inline std::string McapDefinitionRecords(const McapTestFile& file, const std::set<std::uint16_t>* only = nullptr) {
     std::string records;
     for (std::size_t index = 0; index < file.channels.size(); ++index) {
         const McapTestChannel& channel = file.channels[index];
+        if (only != nullptr && only->count(channel.id) == 0) {
+            continue;
+        }
         const auto schema_id = channel.schema_name.empty() ? std::uint16_t {0} : static_cast<std::uint16_t>(index + 1);
         if (schema_id != 0) {
             records += McapSchemaRecord(schema_id, channel);
@@ -128,8 +138,15 @@ inline std::string McapFileBytes(const McapTestFile& file) {
     McapBytes bytes;
     bytes.Raw(kMcapTestMagic);
     bytes.Record(0x01, McapBytes().String(file.profile).String("vecosim-test").Bytes());
+    std::set<std::uint16_t> defined;
     for (const std::vector<McapTestMessage>& chunk : file.chunks) {
-        std::string records = McapDefinitionRecords(file);
+        std::set<std::uint16_t> first_used;
+        for (const McapTestMessage& message : chunk) {
+            if (defined.insert(message.channel).second) {
+                first_used.insert(message.channel);
+            }
+        }
+        std::string records = McapDefinitionRecords(file, file.definitions_on_first_use ? &first_used : nullptr);
         for (const McapTestMessage& message : chunk) {
             records += McapMessageRecord(message);
         }
@@ -144,7 +161,7 @@ inline std::string McapFileBytes(const McapTestFile& file) {
     }
     bytes.Record(0x0F, McapBytes().Integer(std::uint32_t {0}).Bytes());
     const std::uint64_t summary_start = file.with_summary ? bytes.Bytes().size() : 0;
-    if (file.with_summary) {
+    if (file.with_summary && file.summary_with_definitions) {
         bytes.Raw(McapDefinitionRecords(file));
     }
     bytes.Record(0x02, McapBytes().Integer(summary_start).Integer(std::uint64_t {0}).Integer(std::uint32_t {0}).Bytes());

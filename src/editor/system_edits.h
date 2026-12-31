@@ -17,6 +17,7 @@
 #include "editor/system_layout.h"
 #include "editor/system_view.h"
 #include "fmi/fmu_interface.h"
+#include "osi/trace_file_name.h"
 #include "ssp/ssd_document.h"
 
 /**
@@ -302,6 +303,16 @@ ssp::SsdDocument SetOutputFolder(const ssp::SsdDocument& document, const std::st
  * @throws EditError for an unknown component, one that is not a trace player, or a path with control characters.
  */
 ssp::SsdDocument SetTraceFile(const ssp::SsdDocument& document, const std::string& player, const std::string& file);
+
+/**
+ * @brief Sets the file format of a trace writer.
+ * @param document The system.
+ * @param writer The trace writer.
+ * @param format kBinary removes the parameter "format" (the default); kMcap sets it to "mcap".
+ * @return The edited system.
+ * @throws EditError for an unknown component or one that is not a trace writer.
+ */
+ssp::SsdDocument SetTraceFormat(const ssp::SsdDocument& document, const std::string& writer, osi::TraceFileFormat format);
 
 /**
  * @brief Sets the channel (topic) of an MCAP trace that a trace player plays.

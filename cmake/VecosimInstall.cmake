@@ -14,7 +14,7 @@
 #   lib/vecosim/plugins/  Qt plugins                    assets/, examples/, fmus/
 #   share/vecosim/{assets,examples,fmus}                LICENSE, *THIRD-PARTY-NOTICES.txt, licenses/
 #   share/doc/vecosim/    copyright, LICENSE, *THIRD-PARTY-NOTICES.txt, licenses/
-#   share/applications, share/icons, share/mime: desktop entry, icon and the .osi and .ssd MIME types
+#   share/applications, share/icons, share/mime: desktop entry, icon and the .osi, .mcap and .ssd MIME types
 #
 # On Linux, Qt lives in a private folder outside the linker's search path, so it never meets another Qt of the system;
 # the executable finds it through its RUNPATH, Qt finds its plugins through the qt.conf embedded into the executable
@@ -124,8 +124,8 @@ if(NOT WIN32)
         "copyright notices are in THIRD-PARTY-NOTICES.txt, QT-THIRD-PARTY-NOTICES.txt and the folder licenses next to\n"
         "this file.\n\n${vecosim_license_text}")
     install(FILES ${PROJECT_BINARY_DIR}/copyright DESTINATION ${VECOSIM_INSTALL_DOCDIR})
-    # Desktop integration: Vecosim is registered for .osi and .ssd files; a default application the user has chosen
-    # for them is kept. The triggers of the desktop, MIME and icon packages update their caches.
+    # Desktop integration: Vecosim is registered for .osi, .mcap and .ssd files; a default application the user has
+    # chosen for them is kept. The triggers of the desktop, MIME and icon packages update their caches.
     install(FILES ${PROJECT_SOURCE_DIR}/packaging/linux/de.persival.Vecosim.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
     install(FILES ${PROJECT_SOURCE_DIR}/packaging/linux/de.persival.Vecosim.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
     install(FILES ${PROJECT_SOURCE_DIR}/packaging/linux/de.persival.Vecosim.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/mime/packages)

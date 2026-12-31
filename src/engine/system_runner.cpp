@@ -12,6 +12,7 @@
 #include <set>
 #include <stdexcept>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <variant>
 
@@ -412,12 +413,20 @@ class SystemRunner::Loader {
             Error(model.name, "The trace writer has no output folder.", "Set its parameter output_folder, or give an output folder for all trace writers.");
             return;
         }
+        const std::string format_name = StringParameter(model, ssp::kTraceWriterFormat).value_or("");
+        const std::optional<osi::TraceFileFormat> format = format_name.empty() ? osi::TraceFileFormat::kBinary : osi::TraceFileFormatFromName(format_name);
+        if (!format) {
+            Error(model.name, "The trace writer has the unknown format " + Quoted(format_name) + ".", R"(Set its parameter format to "osi" or "mcap".)");
+            return;
+        }
         TraceWriterSettings settings;
         settings.folder = std::filesystem::absolute(folder);
         settings.file_name = osi::TraceFileNameParts {
-            timestamp_, *type, port.osi_version, osi::ProtobufVersion(), std::nullopt, StringParameter(model, kTraceWriterName).value_or(model.name + "_" + producer_name)};
+            timestamp_, *type, port.osi_version, osi::ProtobufVersion(), std::nullopt, StringParameter(model, kTraceWriterName).value_or(model.name + "_" + producer_name),
+            *format};
+        settings.topic = producer_name + "." + port.name;
         // Two writers with the same file name apart from the timestamp would replace each other's file.
-        if (!trace_outputs_.emplace(*type, osi::SanitizeTraceNamePart(settings.file_name.custom)).second) {
+        if (!trace_outputs_.emplace(*type, *format, osi::SanitizeTraceNamePart(settings.file_name.custom)).second) {
             Error(model.name, "Another trace writer records " + std::string(osi::ToString(*type)) + " messages under the name " + Quoted(settings.file_name.custom) + ".",
                   "Give every trace writer of the same message type its own name.");
             return;
@@ -599,7 +608,7 @@ class SystemRunner::Loader {
     std::vector<const TraceWriterNode*> writers_;
     std::optional<std::size_t> visualizer_;  // element index of a visualizer that is not skipped
     std::vector<VisualizedStream> streams_;
-    std::set<std::pair<osi::OsiMessageType, std::string>> trace_outputs_;  // (type, sanitized custom part) of every writer
+    std::set<std::tuple<osi::OsiMessageType, osi::TraceFileFormat, std::string>> trace_outputs_;  // (type, format, sanitized custom part) of every writer
     std::string timestamp_ = osi::FormatTraceTimestamp(std::chrono::system_clock::now());
     std::size_t errors_ = 0;
 };

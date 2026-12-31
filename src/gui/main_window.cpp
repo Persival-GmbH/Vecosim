@@ -26,6 +26,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
+#include <QGuiApplication>
 #include <QInputDialog>
 #include <QKeySequence>
 #include <QLabel>
@@ -44,6 +45,7 @@
 #include <QVBoxLayout>
 
 #include "about/online_help.h"
+#include "compression/mcap_decompression.h"
 #include "cosim/cosim_error.h"
 #include "editor/example_copy.h"
 #include "editor/system_editor.h"
@@ -68,6 +70,8 @@
 #include "gui/trace_session.h"
 #include "gui/view_options_panel.h"
 #include "gui/visualizing_elements_panel.h"
+#include "osi/mcap_file.h"
+#include "osi/mcap_trace_reader.h"
 #include "osi/osi_normalization.h"
 #include "osi/trace_file_name.h"
 #include "report/report.h"
@@ -79,18 +83,34 @@ namespace vecosim::gui {
 
 namespace {
 
+/// Shows the wait cursor while it lives.
+class WaitCursor {
+   public:
+    WaitCursor() { QGuiApplication::setOverrideCursor(Qt::WaitCursor); }
+
+    ~WaitCursor() { QGuiApplication::restoreOverrideCursor(); }
+
+    WaitCursor(const WaitCursor&) = delete;
+    WaitCursor& operator=(const WaitCursor&) = delete;
+    WaitCursor(WaitCursor&&) = delete;
+    WaitCursor& operator=(WaitCursor&&) = delete;
+};
+
 constexpr int kDefaultWidth = 1280;
 constexpr int kDefaultHeight = 800;
 const QString kSettingsWindowSize = QStringLiteral("settings_window/size");
 constexpr std::array kMessageTypes {osi::OsiMessageType::kGroundTruth, osi::OsiMessageType::kSensorView, osi::OsiMessageType::kSensorData};
 
-// The trace (.osi) or system (.ssd) of a drop; empty for anything else.
+// The trace (.osi or .mcap) or system (.ssd) of a drop; empty for anything else.
 QString DroppedFile(const QMimeData* mime_data) {
     if (mime_data == nullptr || !mime_data->hasUrls() || mime_data->urls().size() != 1) {
         return {};
     }
     const QString path = mime_data->urls().constFirst().toLocalFile();
-    return path.endsWith(QStringLiteral(".osi"), Qt::CaseInsensitive) || path.endsWith(QStringLiteral(".ssd"), Qt::CaseInsensitive) ? path : QString();
+    return path.endsWith(QStringLiteral(".osi"), Qt::CaseInsensitive) || path.endsWith(QStringLiteral(".mcap"), Qt::CaseInsensitive) ||
+                   path.endsWith(QStringLiteral(".ssd"), Qt::CaseInsensitive)
+               ? path
+               : QString();
 }
 
 bool IsSystemFile(const QString& path) { return path.endsWith(QStringLiteral(".ssd"), Qt::CaseInsensitive); }
@@ -162,6 +182,11 @@ MainWindow::MainWindow(std::shared_ptr<report::Reporter> reporter, QSettings* se
                   return ExampleCopyChoice::kCancel;
           }
       }) {
+    item_chooser_ = [this](const QString& title, const QString& label, const QStringList& items, const int current) {
+        bool accepted = false;
+        const QString item = QInputDialog::getItem(this, title, label, items, current, false, &accepted);
+        return accepted ? item : QString();
+    };
     setWindowTitle(QStringLiteral("Vecosim"));
     resize(kDefaultWidth, kDefaultHeight);
     setAcceptDrops(true);
@@ -259,6 +284,10 @@ void MainWindow::OpenTrace(const QString& path) {
     if (!ConfirmClosingLiveRun(tr("Do you want to stop the running simulation and open the trace?"))) {
         return;
     }
+    if (osi::IsMcapFile(std::filesystem::u8path(path.toStdString()))) {
+        OpenMcapTrace(path);
+        return;
+    }
     const QString file_name = QFileInfo(path).fileName();
     auto type = osi::MessageTypeFromTraceFileName(std::filesystem::u8path(path.toStdString()));
     if (type && !osi::IsDisplayable(*type)) {
@@ -275,7 +304,47 @@ void MainWindow::OpenTrace(const QString& path) {
     }
 }
 
-void MainWindow::OpenTrace(const QString& path, const osi::OsiMessageType type) {
+void MainWindow::OpenMcapTrace(const QString& path) {
+    const std::string file_name = QFileInfo(path).fileName().toStdString();
+    std::vector<osi::McapOsiChannel> channels;
+    try {
+        // A complete file lists its channels in the summary. A file without one, for example one cut off by a crash, is
+        // scanned for them, and its chunks may be compressed.
+        const WaitCursor wait_cursor;
+        channels = osi::McapFile(std::filesystem::u8path(path.toStdString()), compression::DecompressMcapChunk).OsiChannels();
+    } catch (const std::exception& error) {
+        reporter_->Submit({report::Severity::kError, file_name, error.what(), "Check that the file exists and is an OSI multi channel trace file (.mcap)."});
+        return;
+    }
+    std::vector<osi::McapOsiChannel> displayable;
+    std::copy_if(channels.begin(), channels.end(), std::back_inserter(displayable), [](const osi::McapOsiChannel& channel) { return osi::IsDisplayable(channel.type); });
+    if (displayable.empty()) {
+        std::string types;
+        for (const osi::McapOsiChannel& channel : channels) {
+            types += (types.empty() ? "" : ", ") + std::string(osi::ToString(channel.type));
+        }
+        reporter_->Submit({report::Severity::kError, file_name,
+                           channels.empty() ? "The file has no OSI channel." : "The file has only channels of " + types + " messages, which Vecosim cannot display.",
+                           "Open a trace with a GroundTruth, SensorView or SensorData channel."});
+        return;
+    }
+    std::size_t chosen = 0;
+    if (displayable.size() > 1) {
+        QStringList items;
+        for (const osi::McapOsiChannel& channel : displayable) {
+            items << tr("%1 (%2)").arg(QString::fromStdString(channel.topic), QString::fromLatin1(osi::ToString(channel.type).data()));
+        }
+        const QString item = item_chooser_(tr("OSI Channel"), tr("%1 has several OSI channels. Select the channel to show:").arg(QString::fromStdString(file_name)), items, 0);
+        const auto index = items.indexOf(item);
+        if (item.isEmpty() || index < 0) {
+            return;
+        }
+        chosen = static_cast<std::size_t>(index);
+    }
+    OpenTrace(path, displayable.at(chosen).type, QString::fromStdString(displayable.at(chosen).topic));
+}
+
+void MainWindow::OpenTrace(const QString& path, const osi::OsiMessageType type, const QString& channel) {
     DisconnectTcp();
     LeaveLiveMode();
     ShowVisualization();
@@ -292,7 +361,7 @@ void MainWindow::OpenTrace(const QString& path, const osi::OsiMessageType type) 
     pending_live_serial_.reset();
     ResetCameras();
     playback_bar_->SetFrameCount(0);
-    session_->Open(path, type);
+    session_->Open(path, type, channel);
 }
 
 void MainWindow::ConnectTcp(const net::TcpConnectionSettings& settings) {
@@ -571,6 +640,8 @@ void MainWindow::SetConfirmer(Confirmer confirmer) { confirmer_ = std::move(conf
 void MainWindow::SetSavePrompter(SavePrompter prompter) { save_prompter_ = std::move(prompter); }
 
 void MainWindow::SetSaveFileChooser(FileChooser chooser) { save_file_chooser_ = std::move(chooser); }
+
+void MainWindow::SetItemChooser(ItemChooser chooser) { item_chooser_ = std::move(chooser); }
 
 SceneView* MainWindow::GetSceneView() const { return scene_view_; }
 
@@ -1416,7 +1487,7 @@ void MainWindow::ShowOpenTraceDialog() {
     if (!ConfirmClosingTcpConnection(tr("Do you want to disconnect and open a trace file?"))) {
         return;
     }
-    const QString path = QFileDialog::getOpenFileName(this, tr("Open OSI Trace"), QString(), tr("OSI traces (*.osi)"));
+    const QString path = QFileDialog::getOpenFileName(this, tr("Open OSI Trace"), QString(), tr("OSI traces (*.osi *.mcap)"));
     if (!path.isEmpty()) {
         OpenTrace(path);
     }
@@ -1458,13 +1529,14 @@ std::optional<osi::OsiMessageType> MainWindow::AskMessageType(const QString& fil
     for (const auto type : kMessageTypes) {
         items << QString::fromLatin1(osi::ToString(type).data());
     }
-    bool accepted = false;
-    const QString item = QInputDialog::getItem(this, tr("OSI Message Type"), tr("The message type of %1 cannot be determined from its name. Select the type:").arg(file_name),
-                                               items, static_cast<int>(items.size() - 1), false, &accepted);
-    if (!accepted) {
+    // SensorData, the last type, is preselected.
+    const QString item = item_chooser_(tr("OSI Message Type"), tr("The message type of %1 cannot be determined from its name. Select the type:").arg(file_name), items,
+                                       static_cast<int>(items.size() - 1));
+    const auto index = items.indexOf(item);
+    if (item.isEmpty() || index < 0) {
         return std::nullopt;
     }
-    return kMessageTypes.at(static_cast<std::size_t>(items.indexOf(item)));
+    return osi::MessageTypeFromName(item.toStdString());
 }
 
 }  // namespace vecosim::gui

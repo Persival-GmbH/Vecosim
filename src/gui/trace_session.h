@@ -46,10 +46,11 @@ class TraceSession : public QObject {
 
     /**
      * @brief Opens a trace, replacing the current one. Emits TraceOpened() or OpenFailed().
-     * @param path Path of the trace file.
-     * @param type Message type of the trace.
+     * @param path Path of the trace file: a binary trace (.osi) or a multi channel trace (.mcap).
+     * @param type Message type of the trace (of the channel, for .mcap).
+     * @param channel Topic of the channel of an .mcap file; empty: its only OSI channel. Unused for .osi.
      */
-    void Open(const QString& path, osi::OsiMessageType type);
+    void Open(const QString& path, osi::OsiMessageType type, const QString& channel = QString());
 
     /// @brief Closes the current trace, if any; results of pending loads are dropped.
     void Close();

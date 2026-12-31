@@ -514,6 +514,18 @@ ssp::SsdDocument SetOutputFolder(const ssp::SsdDocument& document, const std::st
     return SetPathParameter(SetParameter(document, writer, name, ssp::ParameterType::kString, folder), writer, name, true);
 }
 
+ssp::SsdDocument SetTraceFormat(const ssp::SsdDocument& document, const std::string& writer, const osi::TraceFileFormat format) {
+    if (FindOrThrow(document, writer).kind != cosim::NodeKind::kTraceWriter) {
+        throw EditError(Quoted(writer) + " is not a trace writer.", "Set the file format of a trace writer.");
+    }
+    const std::string name(ssp::kTraceWriterFormat);
+    // The binary format is the default; leaving the parameter out keeps systems from before the option unchanged.
+    if (format == osi::TraceFileFormat::kBinary) {
+        return ResetParameter(document, writer, name);
+    }
+    return SetParameter(document, writer, name, ssp::ParameterType::kString, std::string(osi::ToString(format)));
+}
+
 ssp::SsdDocument SetTraceFile(const ssp::SsdDocument& document, const std::string& player, const std::string& file) {
     if (FindOrThrow(document, player).kind != cosim::NodeKind::kTracePlayer) {
         throw EditError(Quoted(player) + " is not a trace player.", "Set the trace file of a trace player.");

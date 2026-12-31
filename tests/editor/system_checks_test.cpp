@@ -258,6 +258,20 @@ TEST(CheckSystemTest, ATraceWriterWithoutOutputFolderIsAnError) {
     EXPECT_EQ(Issues(CheckSystem(fixture.document, fixture.interfaces, "system.ssd"), Severity::kError).size(), 1U);
 }
 
+TEST(CheckSystemTest, ATraceWriterWithAnUnknownFormatIsAnError) {
+    Fixture fixture;
+    fixture.document.connections.emplace_back(test::Link("esmini", "OSMPSensorViewOut", "writer", "OSMPIn"));
+    fixture.document.components.back().parameters.push_back(ssp::SsdParameter {"format", ssp::ParameterType::kString, "txth", false, {}});
+    const auto errors = Issues(CheckSystem(fixture.document, fixture.interfaces, "system.ssd"), Severity::kError);
+    ASSERT_EQ(errors.size(), 1U);
+    EXPECT_EQ(errors[0].component, "writer");
+    EXPECT_EQ(errors[0].parameter, "format");
+    EXPECT_THAT(errors[0].report.message, HasSubstr("unknown file format"));
+
+    fixture.document.components.back().parameters.back().value = "mcap";
+    EXPECT_TRUE(Issues(CheckSystem(fixture.document, fixture.interfaces, "system.ssd"), Severity::kError).empty());
+}
+
 TEST(CheckSystemTest, PortsTheFmuHasButTheNodeLacksAreAWarning) {
     // An FMU rebuilt with more ports asks for "Update Node".
     Fixture fixture;

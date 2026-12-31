@@ -7,7 +7,6 @@
 vecosim_add_gtest(vecosim_engine_tests
     SOURCES
         crash_test.cpp
-        mcap_decompression_test.cpp
         run_directory_test.cpp
         node_test.cpp
         system_runner_test.cpp

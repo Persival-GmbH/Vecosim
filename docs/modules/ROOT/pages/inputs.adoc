@@ -17,7 +17,7 @@ It checks the version of each stream once, with its first message:
 
 == OSI trace files
 
-Vecosim opens binary OSI trace files (`.osi`) with GroundTruth, SensorView or SensorData messages.
+Vecosim opens binary OSI trace files (`.osi`) and OSI multi channel traces (`.mcap`) with GroundTruth, SensorView or SensorData messages.
 
 * Choose menu:File[Open OSI Trace...] (kbd:[Ctrl+Shift+O]).
 * Drop the file onto the window.
@@ -26,6 +26,10 @@ Vecosim opens binary OSI trace files (`.osi`) with GroundTruth, SensorView or Se
 
 Vecosim takes the message type from the file name, which follows the OSI trace file naming convention, for example `20250501T084511Z_sd_370_2112_84_example.osi` for SensorData; see xref:trace-file-names.adoc[].
 If the name does not follow the convention, Vecosim asks for the message type.
+
+A multi channel trace (`.mcap`) follows the OSI multi channel trace format, uncompressed or compressed with zstd or lz4.
+The schema of each channel gives its message type, so its name does not matter.
+If the file has several OSI channels that Vecosim can show, it asks which one to open; channels of other message types and non-OSI channels are left out.
 
 The timeline uses the timestamps of the frames.
 Without usable timestamps, the frames are placed 100 ms apart.

@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MPL-2.0
 = Trace file names
 
-Vecosim reads and writes binary OSI trace files (`.osi`) named after the OSI trace file naming convention:
+Vecosim reads and writes binary OSI trace files (`.osi`) and OSI multi channel traces (`.mcap`) named after the OSI trace file naming convention:
 
 ----
 <timestamp>_<type>_<OSI version>_<protobuf version>_<number of frames>_<custom>.osi
+<timestamp>_<type>_<OSI version>_<protobuf version>_<number of frames>_<custom>.mcap
 ----
 
 For example, `20250501T084511Z_sd_370_2112_84_example.osi` is a SensorData trace recorded on 1 May 2025 at 08:45:11 UTC with OSI 3.7.0 and the protobuf version `2112`, with 84 frames and the custom part `example`.
@@ -56,9 +57,11 @@ A trace writer records every message type in the table.
 
 == Reading
 
-To find the message type of a trace, Vecosim reads only the first two fields of the name, the timestamp and the type.
+To find the message type of a binary trace (`.osi`), Vecosim reads only the first two fields of the name, the timestamp and the type.
 So a trace with `incomplete` instead of the number of frames is recognized as well.
 If the name does not follow the convention, Vecosim asks for the message type.
+
+A multi channel trace (`.mcap`) does not need the convention: the schema of each channel gives its message type.
 
 == Writing
 
@@ -72,5 +75,9 @@ A trace writer names its trace as follows:
 While the run is going on, the number of frames is `incomplete`.
 When the trace is closed cleanly, at the end of the run or when you stop it, Vecosim renames it with the number of frames.
 After a crash of the engine, the trace keeps the name with `incomplete`.
+
+A trace writer whose format is `mcap` writes a multi channel trace with the same name and the extension `.mcap`.
+It has one channel, named after the producing node and its output, for example `esmini.OSMPSensorViewOut`, and follows the OSI multi channel trace format: every message is in a chunk of its own, uncompressed, and the file is indexed when it is closed cleanly.
+An `.mcap` trace with `incomplete` in its name has no index; Vecosim and other MCAP readers read it up to its last complete message.
 
 For example, a run of the example system "Two vehicles" writes a trace such as `20261127T101500Z_sv_380_<protobuf version>_<frames>_trace-writer_esmini.osi`.

@@ -10,6 +10,8 @@
 
 #include <QThread>
 
+#include "compression/mcap_decompression.h"
+#include "osi/mcap_trace_reader.h"
 #include "osi/osi_version_check.h"
 
 namespace vecosim::gui {
@@ -34,30 +36,35 @@ quint64 TraceLoader::RequestFrame(const std::size_t index) {
     return number;
 }
 
-void TraceLoader::Open(const QString& path, const vecosim::osi::OsiMessageType type, const quint64 generation) {
+void TraceLoader::Open(const QString& path, const vecosim::osi::OsiMessageType type, const QString& channel, const quint64 generation) {
     reader_.reset();
     generation_ = generation;
     // UTF-8 conversion keeps non-ASCII paths intact on Windows.
     const std::filesystem::path file_path = std::filesystem::u8path(path.toStdString());
     source_ = file_path.filename().u8string();
     try {
-        reader_ = std::make_unique<osi::TraceReader>(file_path, type);
+        reader_ =
+            osi::OpenTraceFrameReader(file_path, type, channel.toStdString(), compression::DecompressMcapChunk, [] { return QThread::currentThread()->isInterruptionRequested(); });
     } catch (const std::exception& error) {
         Report(report::Severity::kError, error.what(), "Check that the file exists and is readable.");
         emit OpenFailed(generation);
         return;
     }
+    if (QThread::currentThread()->isInterruptionRequested()) {
+        return;
+    }
+    const osi::OsiMessageType trace_type = reader_->MessageType();
     if (reader_->FrameCount() == 0) {
-        Report(report::Severity::kError, "The trace contains no complete frame.", "Check that the file is a binary OSI trace (.osi).");
+        Report(report::Severity::kError, "The trace contains no complete frame.", "Check that the file is an OSI trace (.osi or .mcap) with messages.");
         reader_.reset();
         emit OpenFailed(generation);
         return;
     }
     if (reader_->HasTruncatedTail()) {
-        Report(report::Severity::kWarning, "The last frame of the trace is incomplete and is ignored.", "The recording was probably interrupted.");
+        Report(report::Severity::kWarning, "The end of the trace is incomplete and is ignored.", "The recording was probably interrupted.");
     }
 
-    TraceInfo info {QString::fromStdString(source_), type, {}};
+    TraceInfo info {QString::fromStdString(source_), trace_type, {}};
     info.timestamps.reserve(reader_->FrameCount());
     std::size_t damaged_frames = 0;
     std::optional<std::size_t> first_damaged_frame;
@@ -85,7 +92,7 @@ void TraceLoader::Open(const QString& path, const vecosim::osi::OsiMessageType t
         Report(report::Severity::kError,
                std::to_string(damaged_frames) + " of " + std::to_string(reader_->FrameCount()) + " frames cannot be read, starting at frame " +
                    std::to_string(first_damaged_frame.value_or(0)) + ".",
-               "The trace is damaged or not a " + std::string(osi::ToString(type)) + " trace.");
+               "The trace is damaged or not a " + std::string(osi::ToString(trace_type)) + " trace.");
     }
     emit Opened(info, generation);
 }

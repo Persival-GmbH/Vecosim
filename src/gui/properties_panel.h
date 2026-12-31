@@ -37,7 +37,7 @@ class ValidatedLineEdit;
  * - An FMU node: its name, the FMU file with Locate FMU... (and Update Node when the FMU's ports changed),
  *   what its model description says, the step size with its rate, problems, and its parameters
  *   (ParameterTableView) with the FMU's defaults; "Reading FMU..." until the interface is read.
- * - A trace writer: its name, output folder with Browse... and the stream it records.
+ * - A trace writer: its name, output folder with Browse..., file format and the stream it records.
  * - The visualizer: its name, its inputs with their producers, the choice of the ground-truth source and Record
  *   All Visualized Streams.
  * - A connection: its output, input and message type.

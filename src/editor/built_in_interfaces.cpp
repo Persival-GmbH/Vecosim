@@ -67,6 +67,8 @@ fmi::FmuInterface TraceWriterInterface() {
     output_folder.description = "Folder the trace file is written to.";
     output_folder.looks_like_path = true;
     trace_writer.parameters.push_back(std::move(output_folder));
+    trace_writer.parameters.push_back(
+        StringParameter(std::string(ssp::kTraceWriterFormat), R"(File format: "osi" for a binary trace (.osi, the default) or "mcap" for a multi channel trace (.mcap).)", false));
     return trace_writer;
 }
 
@@ -132,6 +134,15 @@ std::optional<osi::OsiMessageType> TracePlayerMessageType(const ssp::SsdComponen
         return std::nullopt;
     }
     return osi::MessageTypeFromTraceFileName(path);
+}
+
+std::optional<osi::TraceFileFormat> TraceWriterFormat(const ssp::SsdComponent& writer) {
+    const auto found =
+        std::find_if(writer.parameters.begin(), writer.parameters.end(), [](const ssp::SsdParameter& parameter) { return parameter.name == ssp::kTraceWriterFormat; });
+    if (found == writer.parameters.end() || found->value.empty()) {
+        return osi::TraceFileFormat::kBinary;
+    }
+    return osi::TraceFileFormatFromName(found->value);
 }
 
 std::optional<std::string> TraceFileProblem(const ssp::SsdComponent& player) {

@@ -46,6 +46,8 @@ inline constexpr std::string_view kTracePlayerSource = "urn:de.persival.vecosim:
 inline constexpr std::string_view kTraceWriterInput = "OSMPIn";
 /// The trace writer parameter that is always a path.
 inline constexpr std::string_view kTraceWriterOutputFolder = "output_folder";
+/// The trace writer parameter with the file format: "osi" (binary trace, the default if not set) or "mcap".
+inline constexpr std::string_view kTraceWriterFormat = "format";
 /// The only output of a trace player: each played stream has its own trace player.
 inline constexpr std::string_view kTracePlayerOutput = "OSMPOut";
 /// The trace player parameter with the trace file to play (.osi or .mcap); always a path.
