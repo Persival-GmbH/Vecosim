@@ -41,7 +41,7 @@ image::orchestration-two-vehicles.png[Orchestration tab with the library on the 
 . Click *Run* in the toolbar above the canvas, or press kbd:[F5].
 
 Vecosim switches to the *Visualization* tab and starts its simulation engine.
-The status bar shows the progress: "Starting the engine...", "Loading the system...", "Preparing the first frame...".
+The status bar shows the progress: "Starting the engine...", "Loading the system and initializing its FMUs...", "Preparing the first frame...".
 Vecosim draws the first frame completely, with all 3D models and the sky, before the simulation runs; then the two vehicles drive.
 When the scenario ends, the status bar says "Finished; press Play to start a new run".
 

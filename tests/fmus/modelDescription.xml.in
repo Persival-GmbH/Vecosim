@@ -31,6 +31,7 @@ OSMP variables and annotation are filled in by CMake for the variants with OSMP 
     <ScalarVariable name="label" valueReference="0" causality="parameter" variability="fixed" description="Text added to the messages"><String start="test"/></ScalarVariable>
     <ScalarVariable name="crash_at" valueReference="6" causality="parameter" variability="fixed" description="Write through a null pointer in fmi2DoStep"><Real start="-1"/></ScalarVariable>
     <ScalarVariable name="hang_at" valueReference="7" causality="parameter" variability="fixed" description="Sleep in fmi2DoStep until the process is killed"><Real start="-1"/></ScalarVariable>
+    <ScalarVariable name="fail_initialization" valueReference="3" causality="parameter" variability="fixed" description="fmi2ExitInitializationMode fails"><Boolean start="false"/></ScalarVariable>
 @VECOSIM_TEST_FMU_OSMP_VARIABLES@  </ModelVariables>
   <ModelStructure>
     <Outputs>

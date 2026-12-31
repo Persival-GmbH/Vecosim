@@ -9,7 +9,6 @@
 #include <optional>
 #include <vector>
 
-#include "cosim/rational.h"
 #include "cosim/run_control.h"
 #include "link/engine_link.pb.h"
 
@@ -23,7 +22,8 @@ link::proto::EngineState EngineStateOf(const cosim::RunStatus& status);
 
 /**
  * @brief Turns the run control's status, published after every tick, into the control messages StateChanged and
- * Progress: a StateChanged for every change of the engine state, and a Progress at most every kProgressInterval,
+ * Progress: a StateChanged for every change of the engine state, starting with Ready when the run first waits before
+ * its first tick (after every node is initialized), and a Progress at most every kProgressInterval,
  * plus one right before a state change, so the GUI's time is current when the run pauses. Pure logic; used on the
  * engine thread.
  */
@@ -31,13 +31,6 @@ class StatusForwarder {
    public:
     /// @param progress_interval Shortest wall-clock distance between two Progress messages.
     explicit StatusForwarder(std::chrono::milliseconds progress_interval = kProgressInterval) : progress_interval_(progress_interval) {}
-
-    /**
-     * @brief The state after loading: Ready at the start time.
-     * @param start_time The start time of the run.
-     * @return StateChanged(Ready).
-     */
-    link::proto::ControlMessage Ready(const cosim::Rational& start_time);
 
     /**
      * @brief Translates a status.

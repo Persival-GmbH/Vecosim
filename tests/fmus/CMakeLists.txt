@@ -55,7 +55,7 @@ set(VECOSIM_TEST_FMU_OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/fmus)
 file(MAKE_DIRECTORY ${VECOSIM_TEST_FMU_OUTPUT_DIR})
 
 # Number of the variables of modelDescription.xml.in before the OSMP variables; the OSMP outputs are listed by index.
-set(VECOSIM_TEST_FMU_FIXED_VARIABLE_COUNT 13)
+set(VECOSIM_TEST_FMU_FIXED_VARIABLE_COUNT 14)
 set(VECOSIM_TEST_FMU_OSI_VERSION 3.8.0)
 set(VECOSIM_TEST_FMU_OSMP_NAMESPACE "xmlns:osmp=\"http://xsd.pmsf.net/OSISensorModelPackaging\"")
 

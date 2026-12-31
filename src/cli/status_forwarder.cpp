@@ -22,14 +22,6 @@ link::proto::EngineState EngineStateOf(const cosim::RunStatus& status) {
     return link::proto::ENGINE_STATE_RUNNING;
 }
 
-link::proto::ControlMessage StatusForwarder::Ready(const cosim::Rational& start_time) {
-    state_ = link::proto::ENGINE_STATE_READY;
-    link::proto::ControlMessage message;
-    message.mutable_state_changed()->set_state(link::proto::ENGINE_STATE_READY);
-    *message.mutable_state_changed()->mutable_time() = link::ToProto(start_time);
-    return message;
-}
-
 std::vector<link::proto::ControlMessage> StatusForwarder::OnStatus(const cosim::RunStatus& status, const std::chrono::steady_clock::time_point now) {
     std::vector<link::proto::ControlMessage> messages;
     const link::proto::EngineState state = EngineStateOf(status);

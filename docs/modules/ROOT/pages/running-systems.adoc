@@ -12,7 +12,7 @@ A system with unsaved changes asks to be saved first ("Save changes before runni
 A system with errors does not run; the errors are shown, and *Check Configuration* lists them.
 
 Vecosim then selects the Visualization tab and starts its simulation engine, `vecosim-cli`, in a separate process.
-The engine loads and checks the system and initializes its FMUs.
+The engine loads and checks the system and initializes its FMUs ("Loading the system and initializing its FMUs..."); this can take a while for sensor models that use the GPU.
 Vecosim lets the engine compute the first frame and draws it completely, with all 3D models, textures and the sky ("Preparing the first frame..."); then the simulation runs.
 If you press Pause before that, the run waits for Play ("Ready: press Play to run the simulation").
 If the first frame is not drawn completely within 60 s, for example because a large model takes long to load, the run starts anyway with a warning.
