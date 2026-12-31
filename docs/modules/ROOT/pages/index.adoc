@@ -53,3 +53,6 @@ The bundled xref:lidar.adoc[lidar model] needs an NVIDIA RTX GPU with an NVIDIA 
 * Bring xref:own-fmus.adoc[your own sensor models] into Vecosim.
 * For more advanced scenarios, check out the https://github.com/Persival-GmbH/asam-openx-assets[ASAM OpenX assets^]: road networks, scenarios and OpenMATERIAL 3D models.
 * xref:building.adoc[Build Vecosim from source] and xref:contributing.adoc[contribute].
+
+In Vecosim, the menu:Help[] menu opens this documentation in your web browser, in the version of the Vecosim you run (a development build opens the unreleased `dev` version, see xref:building.adoc#run[Building from source]): menu:Help[Quick Start] opens xref:first-run.adoc[Your first run], menu:Help[User Manual] (kbd:[F1]) this page and menu:Help[Keyboard Shortcuts (Online)] the xref:keyboard-shortcuts.adoc[keyboard shortcuts].
+menu:Help[Report a Problem] opens the {repo-url}/issues[issue tracker^] on GitHub.

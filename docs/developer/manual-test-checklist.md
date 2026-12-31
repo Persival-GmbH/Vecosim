@@ -55,6 +55,7 @@ Vecosim version: ________ Tester: ________ Date: ________
 | 2.8 | In the Visualization tab: Ctrl+Z, Delete, Ctrl+A, F2, Ctrl+R, Ctrl+Shift+R, Ctrl++ | Nothing happens to the system (Orchestration tab unchanged, no `*` in the title) | [ ] | [ ] |
 | 2.9 | In the Visualization tab with the 3D view focused: W, A, S, D, E, Q (held); Space, Left, Right, Shift+Space during trace playback | Camera moves; playback controls work; none of these keys acts on the Orchestration tab | [ ] | [ ] |
 | 2.10 | Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+Shift+O, Ctrl+T, F5, Shift+F5 from both tabs | Each opens its dialog or acts as its menu entry or toolbar button says, in both tabs | [ ] | [ ] |
+| 2.11 | Help > Quick Start, User Manual, F1, Keyboard Shortcuts (Online) and Report a Problem in an installed package; hover the entries | Each opens in the default web browser: the pages of the installed version (`.../vecosim/X.Y/first-run.html`, `index.html`, `keyboard-shortcuts.html`; a development build: `.../vecosim/dev/...`) and GitHub's issue templates; the status bar shows the address while hovering | [ ] | [ ] |
 
 ## 3. Live runs and the engine process
 

@@ -407,10 +407,10 @@ class EditorKeyboardTest : public QObject {
         QCOMPARE(listed.at(QStringLiteral("F5")), QStringLiteral("Run"));
         QCOMPARE(listed.at(QStringLiteral("Shift+F5")), QStringLiteral("Stop"));
         for (const QString& group : {QStringLiteral("File"), QStringLiteral("Edit (Orchestration tab)"), QStringLiteral("Playback (3D view and playback bar)"),
-                                     QStringLiteral("Simulation"), QStringLiteral("Recording (Orchestration tab)")}) {
+                                     QStringLiteral("Simulation"), QStringLiteral("Recording (Orchestration tab)"), QStringLiteral("Help")}) {
             QVERIFY2(std::find(groups.begin(), groups.end(), group) != groups.end(), qPrintable(group));
         }
-        QVERIFY(std::find(groups.begin(), groups.end(), QStringLiteral("Help")) == groups.end());  // no shortcuts
+        QCOMPARE(listed.at(QKeySequence(QKeySequence::HelpContents).toString(QKeySequence::NativeText)), QStringLiteral("User Manual"));
 
         // Opened again, it is built anew and stays one dialog.
         window.ShowShortcuts();

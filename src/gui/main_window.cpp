@@ -43,6 +43,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include "about/online_help.h"
 #include "cosim/cosim_error.h"
 #include "editor/example_copy.h"
 #include "editor/system_editor.h"
@@ -747,22 +748,41 @@ void MainWindow::CreateMenus() {
     statusBar()->addPermanentWidget(traces_button_);
     traces_button_->hide();
 
-    // Help menu
+    // Help menu: the documentation first, as on every platform, then the examples, then what helps with problems. The
+    // online pages are those of the running version (about/online_help.h) and open in the default web browser.
     QMenu* help_menu = menuBar()->addMenu(tr("&Help"));
     help_menu->setObjectName(QStringLiteral("help_menu"));
+    const auto add_web_page = [this, help_menu](const QString& text, const QString& name, const std::string& address) {
+        const QUrl url(QString::fromStdString(address));
+        QAction* action = help_menu->addAction(text);
+        action->setObjectName(name);
+        action->setStatusTip(url.toString());
+        connect(action, &QAction::triggered, this, [this, url] { OpenWebPage(url); });
+        return action;
+    };
+    add_web_page(tr("&Quick Start"), QStringLiteral("open_quick_start"), about::DocumentationUrl(about::DocumentationPage::kQuickStart));
+    QAction* manual_action = add_web_page(tr("User &Manual"), QStringLiteral("open_user_manual"), about::DocumentationUrl(about::DocumentationPage::kUserManual));
+    manual_action->setShortcut(QKeySequence::HelpContents);
+    help_menu->addSeparator();
+    QAction* shortcuts_action = help_menu->addAction(tr("&Keyboard Shortcuts"));
+    shortcuts_action->setObjectName(QStringLiteral("show_shortcuts"));
+    connect(shortcuts_action, &QAction::triggered, this, &MainWindow::ShowShortcuts);
+    add_web_page(tr("Keyboard Shortcuts (&Online)"), QStringLiteral("open_shortcuts_reference"), about::DocumentationUrl(about::DocumentationPage::kKeyboardShortcuts));
+    help_menu->addSeparator();
     QAction* example_action = help_menu->addAction(tr("Open &Example Trace"));
+    example_action->setObjectName(QStringLiteral("open_example_trace"));
     connect(example_action, &QAction::triggered, this, &MainWindow::OpenExampleTrace);
     example_systems_menu_ = new ExampleSystemsMenu(help_menu);
     help_menu->addMenu(example_systems_menu_);
     connect(example_systems_menu_, &ExampleSystemsMenu::ExampleChosen, this, [this](const platform::ExampleSystem& example) { OpenExampleSystem(example); });
-    QAction* shortcuts_action = help_menu->addAction(tr("&Keyboard Shortcuts"));
-    shortcuts_action->setObjectName(QStringLiteral("show_shortcuts"));
-    connect(shortcuts_action, &QAction::triggered, this, &MainWindow::ShowShortcuts);
     help_menu->addSeparator();
+    add_web_page(tr("Report a &Problem"), QStringLiteral("report_problem"), std::string(about::kReportProblemUrl));
     QAction* log_folder_action = help_menu->addAction(tr("Open &Log Folder"));
+    log_folder_action->setObjectName(QStringLiteral("open_log_folder"));
     connect(log_folder_action, &QAction::triggered, this, &MainWindow::OpenLogFolder);
     help_menu->addSeparator();
     QAction* about_action = help_menu->addAction(tr("&About Vecosim"));
+    about_action->setObjectName(QStringLiteral("show_about"));
     about_action->setMenuRole(QAction::AboutRole);
     connect(about_action, &QAction::triggered, this, &MainWindow::ShowAbout);
 }
@@ -803,6 +823,14 @@ void MainWindow::OpenLogFolder() {
     }
     if (!url_opener_(QUrl::fromLocalFile(QString::fromStdString(folder)))) {
         reporter_->Submit({report::Severity::kWarning, folder, "The log folder could not be opened in the file manager.", "Open the folder in a file manager yourself."});
+    }
+}
+
+void MainWindow::OpenWebPage(const QUrl& url) {
+    if (!url_opener_(url)) {
+        const std::string address = url.toString().toStdString();
+        reporter_->Submit({report::Severity::kWarning, address, "The web page could not be opened in the web browser.",
+                           "Open " + address + " in a web browser yourself, or set a default web browser in the system settings."});
     }
 }
 

@@ -1,12 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Persival GmbH
 # SPDX-License-Identifier: MPL-2.0
 
+include(${PROJECT_SOURCE_DIR}/cmake/VecosimReleaseBuild.cmake)
 configure_file(version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/version.h @ONLY)
 
 # Core: reporting, OSI data layer, playback logic, scene math, the weather model and texture compression. No Qt dependency, so the same code can run
 # in the headless engine later.
 add_library(vecosim_core STATIC
     about/bundled_sensor_models.cpp
+    about/online_help.cpp
     about/third_party_components.cpp
     about/third_party_notices.cpp
     data/data_model.cpp

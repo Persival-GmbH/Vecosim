@@ -9,6 +9,11 @@ namespace vecosim {
 /// Vecosim version, configured by CMake from the project version.
 constexpr const char* kVersion = "@PROJECT_VERSION@";
 
+/// Whether this build is the release of kVersion (built from its Git tag or a source archive), not a development
+/// build after it. Decides which version of the online documentation the Help menu links to; see
+/// cmake/VecosimReleaseBuild.cmake.
+constexpr bool kReleaseBuild = @VECOSIM_RELEASE_BUILD_VALUE@;
+
 /// Qt version Vecosim was built against.
 constexpr const char* kQtBuildVersion = "@Qt6_VERSION@";
 

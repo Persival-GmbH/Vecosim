@@ -260,13 +260,20 @@ class MainWindow : public QMainWindow {
     void SetExampleTrace(const std::filesystem::path& path);
 
     /**
-     * @brief Replaces the function that opens the log folder; QDesktopServices::openUrl by default (e.g. for tests).
+     * @brief Replaces the function that opens the log folder and the online help; QDesktopServices::openUrl by default
+     * (e.g. for tests).
      * @param opener The new function.
      */
     void SetUrlOpener(UrlOpener opener);
 
     /// @brief Opens the log folder in the platform's file manager, creating it if needed. Problems are reported.
     void OpenLogFolder();
+
+    /**
+     * @brief Opens a web page, e.g. of the online documentation, in the default web browser. Problems are reported.
+     * @param url The address of the page.
+     */
+    void OpenWebPage(const QUrl& url);
 
     /// @brief Opens the example trace; a missing example trace is reported.
     void OpenExampleTrace();

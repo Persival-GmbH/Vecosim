@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <filesystem>
 #include <set>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include <QAbstractButton>
 #include <QAction>
@@ -28,6 +30,7 @@
 #include <QTest>
 #include <QUrl>
 
+#include "about/online_help.h"
 #include "gui/about_dialog.h"
 #include "gui/camera_image_window.h"
 #include "gui/camera_section.h"
@@ -55,6 +58,7 @@
 #include "scene/default_camera.h"
 #include "support/temp_directory.h"
 #include "support/trace_file_writer.h"
+#include "version.h"
 
 namespace vecosim::gui {
 
@@ -529,21 +533,83 @@ class MainWindowTest : public QObject {
         }
     }
 
-    static void TheHelpMenuHasTheExamplesTheLogFolderAndAbout() {
+    static void TheHelpMenuHasTheDocumentationTheExamplesTheProblemHelpAndAbout() {
         const MainWindow window(std::make_shared<report::Reporter>());
 
         const auto actions = HelpMenuActions(window);
-        QCOMPARE(actions.size(), 7);
-        QCOMPARE(actions.at(0)->text(), QStringLiteral("Open &Example Trace"));
-        // The example systems (tests/gui/example_systems_test.cpp).
-        QCOMPARE(actions.at(1)->text(), QStringLiteral("Open Example &System"));
-        QVERIFY(actions.at(1)->menu() != nullptr);
-        QCOMPARE(actions.at(2)->text(), QStringLiteral("&Keyboard Shortcuts"));
-        QVERIFY(actions.at(3)->isSeparator());
-        QCOMPARE(actions.at(4)->text(), QStringLiteral("Open &Log Folder"));
-        QVERIFY(actions.at(5)->isSeparator());
-        QCOMPARE(actions.at(6)->text(), QStringLiteral("&About Vecosim"));
-        QCOMPARE(actions.at(6)->menuRole(), QAction::AboutRole);
+        const QStringList expected {QStringLiteral("open_quick_start"),   QStringLiteral("open_user_manual"),         QString(),
+                                    QStringLiteral("show_shortcuts"),     QStringLiteral("open_shortcuts_reference"), QString(),
+                                    QStringLiteral("open_example_trace"), QStringLiteral("example_systems_menu"),     QString(),
+                                    QStringLiteral("report_problem"),     QStringLiteral("open_log_folder"),          QString(),
+                                    QStringLiteral("show_about")};
+        QCOMPARE(actions.size(), expected.size());
+        for (int i = 0; i < actions.size(); ++i) {
+            if (expected.at(i).isEmpty()) {
+                QVERIFY2(actions.at(i)->isSeparator(), qPrintable(QString::number(i)));
+            } else if (actions.at(i)->menu() != nullptr) {
+                QCOMPARE(actions.at(i)->menu()->objectName(), expected.at(i));  // the example systems (tests/gui/example_systems_test.cpp)
+            } else {
+                QCOMPARE(actions.at(i)->objectName(), expected.at(i));
+            }
+        }
+        QCOMPARE(actions.at(0)->text(), QStringLiteral("&Quick Start"));
+        QCOMPARE(actions.at(1)->text(), QStringLiteral("User &Manual"));
+        QCOMPARE(actions.at(1)->shortcut(), QKeySequence(QKeySequence::HelpContents));
+        QCOMPARE(actions.at(3)->text(), QStringLiteral("&Keyboard Shortcuts"));
+        QCOMPARE(actions.at(4)->text(), QStringLiteral("Keyboard Shortcuts (&Online)"));
+        QCOMPARE(actions.at(6)->text(), QStringLiteral("Open &Example Trace"));
+        QCOMPARE(actions.at(9)->text(), QStringLiteral("Report a &Problem"));
+        QCOMPARE(actions.at(10)->text(), QStringLiteral("Open &Log Folder"));
+        QCOMPARE(actions.at(12)->text(), QStringLiteral("&About Vecosim"));
+        QCOMPARE(actions.at(12)->menuRole(), QAction::AboutRole);
+    }
+
+    static void TheHelpMenuOpensTheOnlineDocumentationOfThisVersion() {
+        auto sink = std::make_shared<RecordingSink>();
+        auto reporter = std::make_shared<report::Reporter>();
+        reporter->AddSink(sink);
+        MainWindow window(reporter);
+        QList<QUrl> opened;
+        window.SetUrlOpener([&opened](const QUrl& url) {
+            opened.append(url);
+            return true;
+        });
+        // The scheme of the documentation website: one folder per release X.Y, "dev" for development builds.
+        const QString version = QString::fromStdString(about::DocumentationVersion(kVersion, kReleaseBuild));
+        const QString base = QStringLiteral("https://persival-gmbh.github.io/Vecosim/vecosim/") + version + QLatin1Char('/');
+        const std::vector<std::pair<QString, QString>> pages {
+            {QStringLiteral("open_quick_start"), base + QStringLiteral("first-run.html")},
+            {QStringLiteral("open_user_manual"), base + QStringLiteral("index.html")},
+            {QStringLiteral("open_shortcuts_reference"), base + QStringLiteral("keyboard-shortcuts.html")},
+            {QStringLiteral("report_problem"), QStringLiteral("https://github.com/Persival-GmbH/Vecosim/issues/new/choose")},
+        };
+
+        for (const auto& [name, url] : pages) {
+            auto* action = window.findChild<QAction*>(name);
+            QVERIFY2(action != nullptr, qPrintable(name));
+            QCOMPARE(action->statusTip(), url);
+            action->trigger();
+            QCOMPARE(opened.size(), 1);
+            QCOMPARE(opened.takeFirst(), QUrl(url));
+        }
+        QVERIFY(sink->Reports().empty());
+        QVERIFY(version == QStringLiteral("dev") || (kReleaseBuild && QString::fromLatin1(kVersion).startsWith(version + QLatin1Char('.'))));
+    }
+
+    static void OpenWebPageReportsABrowserThatCannotBeStarted() {
+        auto sink = std::make_shared<RecordingSink>();
+        auto reporter = std::make_shared<report::Reporter>();
+        reporter->AddSink(sink);
+        MainWindow window(reporter);
+        window.SetUrlOpener([](const QUrl& /*url*/) { return false; });
+
+        window.findChild<QAction*>(QStringLiteral("open_user_manual"))->trigger();
+
+        QCOMPARE(sink->Reports().size(), std::size_t {1});
+        const auto& report = sink->Reports().front();
+        QCOMPARE(report.severity, report::Severity::kWarning);
+        QCOMPARE(QString::fromStdString(report.source), QString::fromStdString(about::DocumentationUrl(about::DocumentationPage::kUserManual)));
+        QVERIFY(report.hint.find(report.source) != std::string::npos);  // the address to open by hand
     }
 
     static void OpenLogFolderCreatesAndOpensTheFolder() {
@@ -560,7 +626,7 @@ class MainWindowTest : public QObject {
         });
         window.SetLogDirectory(log_directory);
 
-        HelpMenuActions(window).at(4)->trigger();
+        window.findChild<QAction*>(QStringLiteral("open_log_folder"))->trigger();
 
         QVERIFY(std::filesystem::is_directory(log_directory));
         QCOMPARE(opened.size(), 1);
@@ -602,7 +668,7 @@ class MainWindowTest : public QObject {
         window.SetExampleTrace(trace);
         QSignalSpy opened(window.GetTraceSession(), &TraceSession::TraceOpened);
 
-        HelpMenuActions(window).at(0)->trigger();
+        window.findChild<QAction*>(QStringLiteral("open_example_trace"))->trigger();
 
         QVERIFY(opened.wait(kWaitMilliseconds));
         QCOMPARE(opened.first().at(0).toString(), QStringLiteral("example_sd_.osi"));
@@ -623,7 +689,7 @@ class MainWindowTest : public QObject {
     static void OpensOneAboutDialog() {
         MainWindow window(std::make_shared<report::Reporter>());
 
-        HelpMenuActions(window).at(6)->trigger();
+        window.findChild<QAction*>(QStringLiteral("show_about"))->trigger();
         window.ShowAbout();
 
         const auto dialogs = window.findChildren<AboutDialog*>();
