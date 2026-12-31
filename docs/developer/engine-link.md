@@ -68,9 +68,14 @@ GUI                                              engine
  |                                    <- Finished  |  the last control message; the process exits right after
 ```
 
-- **Load** starts the engine thread, which reads the SSD, loads and checks the system, sends `Loaded` and
-  `StateChanged(Ready)`, and runs the system paused at the start time under a `cosim::RunControl`. A system that
-  cannot be loaded ends with `Finished(RUN_RESULT_UNSPECIFIED, exit_code 2)`; its problems arrive before as reports.
+- **Load** starts the engine thread, which reads the SSD, loads and checks the system, sends `Loaded`, and runs the
+  system paused at the start time under a `cosim::RunControl`. The run first initializes every node, which can take
+  long for FMUs (GPU sensor models), and sends `StateChanged(Ready)` only when it waits before the first tick. A system
+  that cannot be loaded ends with `Finished(RUN_RESULT_UNSPECIFIED, exit_code 2)`; its problems arrive before as
+  reports. A node that cannot be initialized ends the run with `Finished(RUN_RESULT_FAILED)` without a `Ready`; a Stop
+  during the initialization ends it with `Finished(RUN_RESULT_INTERRUPTED)` without a `Ready` (and usually without a
+  `StateChanged(Stopping)`). A run whose end time comes before every node's first step still waits once at the start
+  time, so it sends `Ready` and ends after Run.
 - **Run** resumes; **Pause** pauses between two ticks; **Stop** stops at the next node call, also while paused or
   while the engine waits for the GUI. Stop before Load ends the engine with exit code 130.
 - **Step(input k)** runs until the visualizer received a message on input k, completes that tick and pauses;

@@ -383,7 +383,9 @@ class EngineServer {
         control_.SetPacing(runner.Settings().pacing);
         PublishVisualizerPorts(runner);
         outbox_.Post(StreamsLoaded(name, runner));
-        outbox_.Post(forwarder_.Ready(runner.Settings().start_time));
+        // No Ready here: the nodes are initialized inside Run(), and initializing FMUs can take long (GPU sensor
+        // models). Ready comes from the run control once every node is initialized and the run waits before its first
+        // tick, so the GUI says "loading" until then rather than offering a run that cannot start yet.
         control_.SetObserver([this](const cosim::RunStatus& status) {
             for (proto::ControlMessage& message : forwarder_.OnStatus(status, Clock::now())) {
                 outbox_.Post(std::move(message));

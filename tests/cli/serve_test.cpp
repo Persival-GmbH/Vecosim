@@ -4,6 +4,7 @@
 // `vecosim-cli serve` in-process: the engine runs on a thread of the
 // test, and EngineLinkTestClient plays the GUI on real ZeroMQ sockets. serve_process_test.cpp runs the executable.
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <fstream>
@@ -261,6 +262,37 @@ TEST_F(ServeTest, ForwardsARuntimeErrorAndFails) {
     EXPECT_FALSE(error->report().hint().empty());
     ASSERT_EQ(finished->trace_files_size(), 1);
     EXPECT_TRUE(test::FramesInName(std::filesystem::u8path(finished->trace_files(0))));
+}
+
+TEST_F(ServeTest, SaysReadyOnlyAfterEveryNodeIsInitialized) {
+    // The nodes are initialized after Loaded. An FMU whose initialization fails ends the run before it ever was
+    // ready: the GUI must not have offered Play for a run that cannot start.
+    Start(test::WriteTestSystem(Folder(), std::string("1"), {cosim::ParameterValue {"fail_initialization", true, false}}));
+    ASSERT_TRUE(client_.WaitFor([](const auto& message) { return message.has_hello(); }));
+    client_.Send(vecosim::test::LoadCommand());
+
+    const auto finished = client_.WaitForFinished();
+
+    ASSERT_TRUE(finished);
+    EXPECT_EQ(finished->result(), proto::RUN_RESULT_FAILED);
+    EXPECT_EQ(Join(), kExitRunFailed);
+    const auto messages = client_.Messages();
+    EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), [](const auto& message) { return message.has_loaded(); }));
+    EXPECT_TRUE(std::none_of(messages.begin(), messages.end(), [](const auto& message) { return vecosim::test::IsState(message, proto::ENGINE_STATE_READY); }));
+    EXPECT_TRUE(
+        client_.WaitFor([](const auto& message) { return message.has_report() && message.report().severity() == proto::SEVERITY_ERROR && message.report().source() == "sensor"; }));
+}
+
+TEST_F(ServeTest, ARunWithoutTicksIsReadyAndCompletesAfterRun) {
+    // The end time comes before the sensor's first step ends: no tick, but the run is offered and completes.
+    StartReady(test::WriteTestSystem(Folder(), std::string("1/20")));
+    client_.Send(vecosim::test::RunCommand());
+
+    const auto finished = client_.WaitForFinished();
+
+    ASSERT_TRUE(finished);
+    EXPECT_EQ(finished->result(), proto::RUN_RESULT_COMPLETED);
+    EXPECT_EQ(Join(), 0);
 }
 
 TEST_F(ServeTest, LoadedNamesThePacingTheRunStartsWith) {

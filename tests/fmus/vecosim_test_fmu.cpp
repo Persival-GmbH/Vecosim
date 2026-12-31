@@ -52,7 +52,8 @@ constexpr std::size_t kRealCount = 8;
 constexpr fmi2ValueReference kLogEveryStep = 0;
 constexpr fmi2ValueReference kTerminatedStatusFails = 1;
 constexpr fmi2ValueReference kCheckThread = 2;
-constexpr std::size_t kBooleanCount = 3;
+constexpr fmi2ValueReference kFailInitialization = 3;
+constexpr std::size_t kBooleanCount = 4;
 // Value references of the Integer and String variables.
 constexpr fmi2ValueReference kSteps = 0;
 constexpr fmi2ValueReference kLabel = 0;
@@ -209,7 +210,7 @@ struct Instance {
     fmi2CallbackFunctions callbacks {};
     std::thread::id thread;
     std::array<fmi2Real, kRealCount> reals {-1.0, -1.0, -1.0, -1.0, -1.0, 0.0, -1.0, -1.0};
-    std::array<fmi2Boolean, kBooleanCount> booleans {fmi2False, fmi2False, fmi2False};
+    std::array<fmi2Boolean, kBooleanCount> booleans {fmi2False, fmi2False, fmi2False, fmi2False};
     fmi2Integer steps = 0;
     std::string label = "test";
     bool terminated = false;
@@ -430,7 +431,12 @@ fmi2Status fmi2SetupExperiment(fmi2Component component, fmi2Boolean /*tolerance_
 fmi2Status fmi2EnterInitializationMode(fmi2Component component) { return Simple(component, "fmi2EnterInitializationMode"); }
 
 fmi2Status fmi2ExitInitializationMode(fmi2Component component) {
-    Get(component).initialized = true;
+    Instance& instance = Get(component);
+    if (instance.booleans[kFailInitialization] != fmi2False) {
+        Log(instance, fmi2Error, "logStatusError", "The initialization fails on purpose (fail_initialization).");
+        return fmi2Error;
+    }
+    instance.initialized = true;
     return Simple(component, "fmi2ExitInitializationMode");
 }
 

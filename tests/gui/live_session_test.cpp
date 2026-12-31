@@ -467,6 +467,37 @@ class LiveSessionTest : public QObject {
         QCOMPARE(CountErrors(*sink_, "engine"), std::size_t {0});
     }
 
+    void ASystemWhoseFmuCannotBeInitializedIsNeverOfferedAsReady() {
+        // The engine says Ready only after every node is initialized, so a failing initialization goes from Loading to
+        // Failed; the status bar never says "Ready" for a run that cannot start.
+        auto session = Session();
+        std::vector<RunState> states;
+        connect(session.get(), &LiveSession::StateChanged, this, [&states, &session] { states.push_back(session->State()); });
+
+        session->Open(Ssd(cli::test::WriteTestSystem(Folder(), std::string("1"), {cosim::ParameterValue {"fail_initialization", true, false}})));
+
+        QVERIFY(Eventually([&] { return session->State() == RunState::kFailed; }));
+        QVERIFY(std::find(states.begin(), states.end(), RunState::kLoading) != states.end());
+        QVERIFY(std::find(states.begin(), states.end(), RunState::kReady) == states.end());
+        QVERIFY(HasReport(*sink_, report::Severity::kError, "sensor", ""));
+        QVERIFY(Eventually([&] { return !session->IsEngineActive(); }));
+    }
+
+    void ASystemWithoutAVisualizerIsReadyAfterItsInitialization() {
+        // Without a visualizer there is no first frame to prepare, so Ready follows the initialization directly.
+        auto session = Session();
+        const QSignalSpy loaded(session.get(), &LiveSession::SystemLoaded);
+
+        session->Open(Ssd(cli::test::WriteTestSystem(Folder(), std::string("1"))));
+
+        QVERIFY(Eventually([&] { return session->State() == RunState::kReady; }));
+        QCOMPARE(loaded.count(), 1);
+        QVERIFY(!loaded.at(0).at(1).toBool());
+        session->Play();
+        QVERIFY(Eventually([&] { return session->State() == RunState::kFinished; }));
+        QCOMPARE(session->Result(), std::optional<cosim::RunResult>(cosim::RunResult::kCompleted));
+    }
+
     void CloseEndsARunningEngine() {
         auto session = Session();
         OpenAndWaitUntilReady(*session, cli::test::WriteVisualizerSystem(Folder(), "600"));

@@ -211,13 +211,20 @@ class Simulation::Runner {
         Pacer pacer(*simulation_->clock_, control_->Pacing());
         std::int64_t tick = 0;
         bool stepped_any = false;
+        bool waited_any = false;
         while (true) {
             const std::optional<std::int64_t> next = NextTick(tick);
             if (!next) {
+                // A run without a single tick still waits once at the start time, so a run that starts paused says it is
+                // ready (and waits for Play) like any other run before it ends.
+                if (!waited_any && !control_->WaitBeforeTick(settings_->start_time).proceed) {
+                    return ReportInterrupted(settings_->start_time);
+                }
                 return EndWithoutFurtherSteps(stepped_any);
             }
             tick = *next;
             const Rational time = TickTime(tick);
+            waited_any = true;
             if (!AwaitTick(pacer, time)) {
                 return ReportInterrupted(time);
             }

@@ -31,12 +31,26 @@ TEST(EngineStateOfTest, MapsTheRunControlState) {
     EXPECT_EQ(EngineStateOf(Status(RunCommandState::kStopping, 2)), proto::ENGINE_STATE_STOPPING);
 }
 
+TEST(StatusForwarderTest, SendsReadyOnlyWhenTheRunFirstWaitsBeforeItsFirstTick) {
+    // Nothing is sent while the nodes are initialized: the run control reports its first status when it waits before
+    // the first tick, and that is Ready at the start time.
+    StatusForwarder forwarder;
+    const auto now = std::chrono::steady_clock::now();
+    cosim::RunStatus waiting = Status(RunCommandState::kPaused, 0);
+    waiting.time = cosim::Rational(2);
+
+    const auto ready = forwarder.OnStatus(waiting, now);
+
+    ASSERT_EQ(ready.size(), 1U) << "a StateChanged and no Progress before the first tick";
+    EXPECT_EQ(ready[0].state_changed().state(), proto::ENGINE_STATE_READY);
+    EXPECT_EQ(ready[0].state_changed().time().numerator(), 2);
+    EXPECT_EQ(ready[0].state_changed().time().denominator(), 1);
+}
+
 TEST(StatusForwarderTest, SendsEachStateChangeOnce) {
     StatusForwarder forwarder;
     const auto now = std::chrono::steady_clock::now();
-    const proto::ControlMessage ready = forwarder.Ready(cosim::Rational(2));
-    EXPECT_EQ(ready.state_changed().state(), proto::ENGINE_STATE_READY);
-    EXPECT_EQ(ready.state_changed().time().numerator(), 2);
+    ASSERT_EQ(forwarder.OnStatus(Status(RunCommandState::kPaused, 0), now).size(), 1U);
 
     EXPECT_TRUE(forwarder.OnStatus(Status(RunCommandState::kPaused, 0), now).empty()) << "Ready was sent already";
     const auto running = forwarder.OnStatus(Status(RunCommandState::kRunning, 0), now);
@@ -44,11 +58,21 @@ TEST(StatusForwarderTest, SendsEachStateChangeOnce) {
     EXPECT_EQ(running[0].state_changed().state(), proto::ENGINE_STATE_RUNNING);
 }
 
+TEST(StatusForwarderTest, SendsStoppingAsTheFirstStateWhenTheRunStopsBeforeItWasReady) {
+    // A stop seen at the first wait before the first tick: the run never was ready, so its first state is Stopping.
+    StatusForwarder forwarder;
+
+    const auto stopping = forwarder.OnStatus(Status(RunCommandState::kStopping, 0), std::chrono::steady_clock::now());
+
+    ASSERT_EQ(stopping.size(), 1U);
+    EXPECT_EQ(stopping[0].state_changed().state(), proto::ENGINE_STATE_STOPPING);
+}
+
 TEST(StatusForwarderTest, ThrottlesProgressToTheInterval) {
     // At most 10 Progress messages per second.
     StatusForwarder forwarder(100ms);
     const auto start = std::chrono::steady_clock::now();
-    forwarder.Ready(cosim::Rational(0));
+    forwarder.OnStatus(Status(RunCommandState::kPaused, 0), start);
     forwarder.OnStatus(Status(RunCommandState::kRunning, 0), start);
 
     std::size_t progress = 0;
@@ -68,7 +92,7 @@ TEST(StatusForwarderTest, ThrottlesProgressToTheInterval) {
 TEST(StatusForwarderTest, SendsTheProgressBeforeAStateChange) {
     StatusForwarder forwarder(1h);
     const auto now = std::chrono::steady_clock::now();
-    forwarder.Ready(cosim::Rational(0));
+    forwarder.OnStatus(Status(RunCommandState::kPaused, 0), now);
     forwarder.OnStatus(Status(RunCommandState::kStepping, 0), now);
     forwarder.OnStatus(Status(RunCommandState::kStepping, 1), now);
 

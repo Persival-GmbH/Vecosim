@@ -141,7 +141,7 @@ TEST_F(FmuInterfaceTest, ReadsTheTestSensor) {
 
     // The parameters without the OSMP configuration port, which is a parameter too.
     EXPECT_EQ(Names(sensor.parameters), (std::vector<std::string> {"finish_at", "error_at", "fatal_at", "warning_at", "discard_at", "log_every_step", "terminated_status_fails",
-                                                                   "check_thread", "label", "crash_at", "hang_at"}));
+                                                                   "check_thread", "label", "crash_at", "hang_at", "fail_initialization"}));
     const ParameterInfo* label = FindParameter(sensor, "label");
     ASSERT_NE(label, nullptr);
     EXPECT_EQ(label->type, VariableType::kString);

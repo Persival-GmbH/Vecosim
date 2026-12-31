@@ -1238,7 +1238,7 @@ QString MainWindow::LiveStatusText() const {
             text = tr("Starting the engine...");
             break;
         case link::RunState::kLoading:
-            text = tr("Loading the system...");
+            text = tr("Loading the system and initializing its FMUs...");
             break;
         case link::RunState::kPreparing:
             text = tr("Preparing the first frame...");

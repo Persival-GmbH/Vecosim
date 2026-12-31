@@ -164,6 +164,44 @@ TEST(SimulationRunControlTest, StartsPausedAfterInitialization) {
     EXPECT_EQ(system.ReportsWith(report::Severity::kInfo, "stopped at t = 0").size(), 1U);
 }
 
+// A run that ends before any node can step still waits once at the start time, so a GUI run says it is ready and
+// ends only after Play.
+TEST(SimulationRunControlTest, ARunWithoutTicksStillWaitsOnceBeforeItEnds) {
+    TestSystem system;
+    const FakeNode& a = system.Add("a", Rational(1, 10));
+    RunControl control(PacingMode::kUnlimited, true);
+    std::vector<RunStatus> pauses;
+    control.SetObserver([&](const RunStatus& status) {
+        if (status.state == RunCommandState::kPaused) {
+            pauses.push_back(status);
+            control.Resume();
+        }
+    });
+
+    EXPECT_EQ(system.Run(Unpaced(Rational(1, 20)), control), RunResult::kCompleted);
+
+    ASSERT_EQ(pauses.size(), 1U);
+    EXPECT_EQ(pauses[0].ticks, 0U);
+    EXPECT_EQ(pauses[0].time, Rational());
+    EXPECT_TRUE(a.steps.empty());
+    EXPECT_EQ(system.ReportsWith(report::Severity::kWarning, "No node was stepped").size(), 1U);
+}
+
+// A stop at that wait ends the run without ticks as interrupted.
+TEST(SimulationRunControlTest, ARunWithoutTicksCanBeStoppedWhileItWaits) {
+    TestSystem system;
+    system.Add("a", Rational(1, 10));
+    RunControl control(PacingMode::kUnlimited, true);
+    control.SetObserver([&](const RunStatus& status) {
+        if (status.state == RunCommandState::kPaused) {
+            control.Stop();
+        }
+    });
+
+    EXPECT_EQ(system.Run(Unpaced(Rational(1, 20)), control), RunResult::kInterrupted);
+    EXPECT_EQ(system.ReportsWith(report::Severity::kWarning, "No node was stepped").size(), 0U);
+}
+
 // No node call while paused; the run continues where it was.
 TEST(SimulationRunControlTest, ResumesWhereItPaused) {
     TestSystem system;
